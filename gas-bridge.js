@@ -1,13 +1,10 @@
-/**
- * gas-bridge.js
- * Emulator google.script.run -> JSONP (GET) & fetch (POST) API JSON Google Apps Script
- * Taruh di folder yang sama dengan index.html di GitHub Pages.
- */
-(function () {
-  // URL Web App hasil Deploy Google Apps Script (berakhiran /exec)
-  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz-1XpvajEMOsjfHSrsJCmt1nWdj2u2T8QoUdg12UdSzXwJXm9fFAWdG2RjewsIKVii/exec";
+(function (global) {
+  "use strict";
 
-  // Daftar action yang mengubah data (gunakan POST)
+  const GAS_EXEC_URL =
+    global.GAS_EXEC_URL ||
+    "https://script.google.com/macros/s/AKfycbz-1XpvajEMOsjfHSrsJCmt1nWdj2u2T8QoUdg12UdSzXwJXm9fFAWdG2RjewsIKVii/exec";
+
   const WRITE_ACTIONS = new Set([
     "simpanPresensi",
     "simpanTransaksiPelanggaran",
@@ -23,134 +20,151 @@
     "uploadMassalDatabase"
   ]);
 
-  function handleResponseData(data, onSuccess, onFailure) {
-    if (!data || typeof data !== "object") {
-      onFailure(new Error("Respon API kosong atau tidak valid."));
-      return;
+  const isGasNative =
+    typeof global.google !== "undefined" &&
+    global.google &&
+    global.google.script &&
+    typeof global.google.script.run === "object";
+
+  function normalizeArgs_(action, args) {
+    if (args.length === 1 && args[0] && typeof args[0] === "object" && !Array.isArray(args[0])) {
+      return args[0];
     }
-    if (data.ok === false && data.error) {
-      onFailure(new Error(data.error));
-      return;
+    switch (action) {
+      case "verifikasiPasswordAksi":
+        return { password: args[0] || "" };
+      case "getKelasBelumPresensi":
+        return { tanggal: args[0] || "" };
+      case "cekStatusPresensi":
+        return { kelas: args[0] || "", tanggal: args[1] || "" };
+      case "getMuridDanPresensiByKelas":
+        return { kelas: args[0] || "", tanggal: args[1] || "" };
+      case "getProfilPelanggaranMurid":
+        return { namaMurid: args[0] || "", kelas: args[1] || "" };
+      case "getMonitoringIndividu":
+        return { kelas: args[0] || "", namaMurid: args[1] || "" };
+      case "getDataSubMenuKokulikuler":
+        return { kelas: args[0] || "", tanggal: args[1] || "" };
+      case "getRekapHapalanQuran":
+        return { kelas: args[0] || "" };
+      case "getRekapBulananKokulikuler":
+        return { kelas: args[1] ? args[0] : args[0] || "", bulanYm: args[1] || "" };
+      case "getRekapHarianSemuaKelas":
+        return { tanggal: args[0] || "" };
+      case "getDashboardBulananSekolah":
+        return { bulan: args[0], tahun: args[1] };
+      case "getRekapNominatifBulanan":
+        return { bulan: args[0], tahun: args[1], kelas: args[2] || "" };
+      case "getMuridDanRiwayatKitabByGuruWali":
+        return { key: args[0] || "" };
+      case "hapusSetoranKitabSuci":
+        return { rowIndex: args[0], password: args[1] || "" };
+      case "hapusRentangPenilaian":
+        return { rowIndex: args[0], password: args[1] || "" };
+      case "tambahHariLibur":
+        return { tanggal: args[0] || "", keterangan: args[1] || "", password: args[2] || "" };
+      default:
+        return { args: args };
     }
-    if (data.success === false && data.message && !("muridList" in data) && !("profil" in data)) {
-      onFailure(new Error(data.message));
-      return;
-    }
-    onSuccess(data);
   }
 
-  function callJsonpGet(action, args, onSuccess, onFailure) {
-    const cbName = "__gasJsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
-    const script = document.createElement("script");
-    let settled = false;
+  function callViaFetch_(action, payload, onSuccess, onFailure) {
+    const isWrite = WRITE_ACTIONS.has(action);
+    const url = isWrite
+      ? GAS_EXEC_URL
+      : `${GAS_EXEC_URL}?action=${encodeURIComponent(action)}&payload=${encodeURIComponent(JSON.stringify(payload || {}))}&_t=${Date.now()}`;
 
-    const cleanup = function () {
-      clearTimeout(timer);
-      try {
-        delete window[cbName];
-      } catch (_e) {
-        window[cbName] = undefined;
-      }
-      if (script.parentNode) {
-        script.parentNode.removeChild(script);
-      }
-    };
-
-    const timer = setTimeout(function () {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      onFailure(new Error("Timeout saat menghubungi API Google Apps Script (" + action + ")."));
-    }, 20000);
-
-    window[cbName] = function (data) {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      handleResponseData(data, onSuccess, onFailure);
-    };
-
-    const url =
-      GAS_API_URL +
-      "?action=" + encodeURIComponent(action) +
-      "&args=" + encodeURIComponent(JSON.stringify(args || [])) +
-      "&callback=" + encodeURIComponent(cbName) +
-      "&_=" + Date.now();
-
-    script.async = true;
-    script.src = url;
-    script.onerror = function () {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      onFailure(new Error("Gagal memuat JSONP dari Apps Script. Cek URL /exec dan izin akses Anyone."));
-    };
-
-    (document.head || document.documentElement).appendChild(script);
-  }
-
-  function callGasApi(action, args, handlers) {
-    const onSuccess = (handlers && handlers.success) || function () {};
-    const onFailure = (handlers && handlers.failure) || function (err) { console.error(err); };
-
-    if (!GAS_API_URL || GAS_API_URL.includes("GANTI_DENGAN_URL")) {
-      onFailure(new Error("URL GAS_API_URL di gas-bridge.js belum diatur."));
-      return;
-    }
-
-    if (!WRITE_ACTIONS.has(action)) {
-      callJsonpGet(action, args, onSuccess, onFailure);
-      return;
-    }
-
-    fetch(GAS_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: action, args: args || [] })
-    })
-      .then(function (resp) {
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
-        return resp.text();
-      })
-      .then(function (text) {
-        let data;
-        try {
-          data = JSON.parse(text);
-        } catch (_e) {
-          throw new Error("Respon bukan JSON valid: " + text.slice(0, 200));
+    const options = isWrite
+      ? {
+          method: "POST",
+          mode: "cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, payload: payload || {}, data: payload || {} })
         }
-        handleResponseData(data, onSuccess, onFailure);
+      : {
+          method: "GET",
+          mode: "cors"
+        };
+
+    fetch(url, options)
+      .then(async (resp) => {
+        const text = await resp.text();
+        try {
+          return JSON.parse(text);
+        } catch (e) {
+          throw new Error("Respons server bukan JSON valid.");
+        }
       })
-      .catch(function (err) {
-        onFailure(err);
+      .then((data) => {
+        if (typeof onSuccess === "function") onSuccess(data);
+      })
+      .catch((err) => {
+        if (typeof onFailure === "function") {
+          onFailure(err instanceof Error ? err : new Error(String(err || "Gagal terhubung ke server.")));
+        }
       });
   }
 
   function createRunner(handlers) {
+    const h = handlers || {};
     return new Proxy(
       {},
       {
-        get: function (_target, prop) {
-          if (prop === "withSuccessHandler") {
-            return function (cb) {
-              return createRunner({ success: cb, failure: handlers.failure });
-            };
-          }
-          if (prop === "withFailureHandler") {
-            return function (cb) {
-              return createRunner({ success: handlers.success, failure: cb });
-            };
-          }
-          return function () {
-            const args = Array.prototype.slice.call(arguments);
-            callGasApi(String(prop), args, handlers);
+        get(_target, action) {
+          if (typeof action !== "string") return undefined;
+          return function (...args) {
+            const payload = normalizeArgs_(action, args);
+
+            if (isGasNative && !global.__FORCE_GAS_FETCH__) {
+              try {
+                const runner = global.google.script.run;
+                const withFail =
+                  typeof h.onFailure === "function"
+                    ? runner.withFailureHandler(h.onFailure)
+                    : runner;
+                const withSucc =
+                  typeof h.onSuccess === "function"
+                    ? withFail.withSuccessHandler(h.onSuccess)
+                    : withFail;
+                if (typeof withSucc[action] === "function") {
+                  return withSucc[action].apply(withSucc, args);
+                }
+              } catch (e) {
+                // Jatuh ke fetch() jika konteks native gagal
+              }
+            }
+
+            callViaFetch_(action, payload, h.onSuccess, h.onFailure);
           };
         }
       }
     );
   }
 
-  if (!window.google) window.google = {};
-  if (!window.google.script) window.google.script = {};
-  window.google.script.run = createRunner({ success: null, failure: null });
-})();
+  function buildScriptApi() {
+    return {
+      withSuccessHandler(cb) {
+        return createRunner({ onSuccess: cb });
+      },
+      withFailureHandler(cb) {
+        return createRunner({ onFailure: cb });
+      }
+    };
+  }
+
+  global.GAS_BRIDGE = {
+    execUrl: GAS_EXEC_URL,
+    WRITE_ACTIONS,
+    call(action, payload) {
+      return new Promise((resolve, reject) => {
+        callViaFetch_(action, payload || {}, resolve, reject);
+      });
+    }
+  };
+
+  if (!isGasNative) {
+    global.google = global.google || {};
+    global.google.script = global.google.script || {};
+    global.google.script.run = buildScriptApi();
+  }
+})(window);
