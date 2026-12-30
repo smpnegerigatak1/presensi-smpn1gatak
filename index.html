@@ -1224,6 +1224,7 @@
       daftarKelas: [],
       daftarGuru: [],
       petaLibur: {},
+      abaikanLiburTanggal: "",
       masterPelanggaran: [],
       aturanSanksi: [],
       rentangPenilaian: [],
@@ -1284,6 +1285,16 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
+    function getInfoLiburTanggal_(tgl) {
+      if (!tgl) return null;
+      const peta = STATE_APP.petaLibur || {};
+      if (peta[tgl]) return peta[tgl];
+      const p = tgl.split('-').map(Number);
+      const d = new Date(p[0], p[1] - 1, p[2]);
+      if (d.getDay() === 0) return "Hari Minggu (Libur Akhir Pekan)";
+      return null;
+    }
+
     function kunciTanggalPresensiHariIni() {
       const todayWib = getTanggalHariIniWIB();
       const el = document.getElementById('tanggalPresensi');
@@ -1305,6 +1316,7 @@
     function geserTanggalPresensi(delta) {
       const el = document.getElementById('tanggalPresensi');
       const target = geserTanggalIso_(el.value || getTanggalHariIniWIB(), delta);
+      STATE_APP.abaikanLiburTanggal = "";
       if (target !== getTanggalHariIniWIB()) {
         mintaOtorisasiPassword(
           "Akses Tanggal Presensi",
@@ -1597,6 +1609,7 @@
       }
 
       google.script.run
+        .withFailureHandler(() => {})
         .withSuccessHandler(res => {
           if (!res || !res.success) return;
           const belum = res.belumPresensi || [];
@@ -1629,10 +1642,13 @@
     }
 
     function keputusanLibur(tetapIsi) {
+      const tgl = kunciTanggalPresensiHariIni();
       document.getElementById('bannerLibur').classList.add('d-none');
       if (tetapIsi) {
+        STATE_APP.abaikanLiburTanggal = tgl;
         cekDanLoadMurid();
       } else {
+        STATE_APP.abaikanLiburTanggal = "";
         document.getElementById('pilihKelas').value = "";
         document.getElementById('tabelMurid').innerHTML =
           '<tr><td colspan="5" class="text-center text-muted py-4">Pengisian dibatalkan karena hari libur.</td></tr>';
@@ -1650,11 +1666,20 @@
       document.getElementById('bannerSudahDiisi').classList.add('d-none');
 
       if (!kelas) {
+        document.getElementById('bannerLibur').classList.add('d-none');
         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Silakan pilih guru dan kelas terlebih dahulu.</td></tr>';
         document.getElementById('statContainer').style.display = 'none';
         document.getElementById('totalMuridBadge').textContent = 'Total: 0 Murid';
         setFormLocked(true);
         return;
+      }
+
+      const ketLibur = getInfoLiburTanggal_(tgl);
+      if (ketLibur && STATE_APP.abaikanLiburTanggal !== tgl) {
+        document.getElementById('teksPesanLibur').textContent = `Tanggal ${tgl} tercatat sebagai ${ketLibur}.`;
+        document.getElementById('bannerLibur').classList.remove('d-none');
+      } else {
+        document.getElementById('bannerLibur').classList.add('d-none');
       }
 
       const cacheKey = `${kelas}__${tgl}`;
@@ -1882,13 +1907,19 @@
         return;
       }
 
-      google.script.run.withSuccessHandler(res => {
-        sel.innerHTML = '<option value="">-- Pilih Murid --</option>';
-        STATE_APP.muridPelanggaranCache = (res && res.muridList) || [];
-        STATE_APP.muridPelanggaranCache.forEach(m => {
-          sel.appendChild(new Option(`${m.no}. ${m.nama}`, m.nama));
-        });
-      }).getMuridDanPresensiByKelas(kelas, getTanggalHariIniWIB());
+      google.script.run
+        .withFailureHandler(err => {
+          sel.innerHTML = '<option value="">-- Gagal Memuat --</option>';
+          showModal("Gagal Memuat Murid", err.message, "danger");
+        })
+        .withSuccessHandler(res => {
+          sel.innerHTML = '<option value="">-- Pilih Murid --</option>';
+          STATE_APP.muridPelanggaranCache = (res && res.muridList) || [];
+          STATE_APP.muridPelanggaranCache.forEach(m => {
+            sel.appendChild(new Option(`${m.no}. ${m.nama}`, m.nama));
+          });
+        })
+        .getMuridDanPresensiByKelas(kelas, getTanggalHariIniWIB());
     }
 
     function renderDaftarJenisPelanggaran() {
@@ -1989,13 +2020,19 @@
       tbody.innerHTML = '<tr><td colspan="6" class="text-center text-primary py-3">Memuat riwayat & akumulasi pelanggaran...</td></tr>';
       tbodyAkum.innerHTML = '<tr><td colspan="5" class="text-center text-primary py-3">Menghitung akumulasi...</td></tr>';
 
-      google.script.run.withSuccessHandler(res => {
-        if (!res || !res.success) {
-          tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">${(res && res.message) || 'Gagal memuat.'}</td></tr>`;
-          return;
-        }
-        renderTampilanProfilPelanggaranTab2(res);
-      }).getProfilPelanggaranMurid(nama, kelas);
+      google.script.run
+        .withFailureHandler(err => {
+          tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">${err.message}</td></tr>`;
+          tbodyAkum.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">${err.message}</td></tr>`;
+        })
+        .withSuccessHandler(res => {
+          if (!res || !res.success) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">${(res && res.message) || 'Gagal memuat.'}</td></tr>`;
+            return;
+          }
+          renderTampilanProfilPelanggaranTab2(res);
+        })
+        .getProfilPelanggaranMurid(nama, kelas);
     }
 
     function konfirmasiHapusPelanggaran(item) {
@@ -2003,24 +2040,27 @@
         "Otorisasi Hapus Pelanggaran",
         `Masukkan password otorisasi untuk menghapus "${item.jenis}" (+${item.poin} poin):`,
         pwd => {
-          google.script.run.withSuccessHandler(res => {
-            if (res && res.success) {
-              bersihkanCacheAplikasi();
-              showModal("Berhasil", res.message, "success");
-              if (res.profil) renderTampilanProfilPelanggaranTab2(res.profil);
-              else muatProfilPelanggaran();
+          google.script.run
+            .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+            .withSuccessHandler(res => {
+              if (res && res.success) {
+                bersihkanCacheAplikasi();
+                showModal("Berhasil", res.message, "success");
+                if (res.profil) renderTampilanProfilPelanggaranTab2(res.profil);
+                else muatProfilPelanggaran();
 
-              if (document.getElementById('individuKelas').value === item.kelas &&
-                  document.getElementById('individuMurid').value === item.nama) {
-                muatMonitoringIndividu();
+                if (document.getElementById('individuKelas').value === item.kelas &&
+                    document.getElementById('individuMurid').value === item.nama) {
+                  muatMonitoringIndividu();
+                }
+              } else {
+                showModal("Gagal", (res && res.message) || "Gagal menghapus.", "danger");
               }
-            } else {
-              showModal("Gagal", (res && res.message) || "Gagal menghapus.", "danger");
-            }
-          }).hapusCatatanPelanggaranMurid({
-            kelas: item.kelas, namaMurid: item.nama, tanggal: item.tanggal,
-            jenis: item.jenis, poin: item.poin, passwordHapus: pwd
-          });
+            })
+            .hapusCatatanPelanggaranMurid({
+              kelas: item.kelas, namaMurid: item.nama, tanggal: item.tanggal,
+              jenis: item.jenis, poin: item.poin, passwordHapus: pwd
+            });
         }
       );
     }
@@ -2095,13 +2135,19 @@
         return;
       }
       sel.innerHTML = '<option value="">-- Memuat Murid... --</option>';
-      google.script.run.withSuccessHandler(res => {
-        sel.innerHTML = '<option value="">-- Pilih Murid --</option>';
-        STATE_APP.muridIndividuCache = (res && res.muridList) || [];
-        STATE_APP.muridIndividuCache.forEach(m => {
-          sel.appendChild(new Option(`${m.no}. ${m.nama}`, m.nama));
-        });
-      }).getMuridDanPresensiByKelas(kelas, getTanggalHariIniWIB());
+      google.script.run
+        .withFailureHandler(err => {
+          sel.innerHTML = '<option value="">-- Gagal Memuat --</option>';
+          showModal("Gagal Memuat Murid", err.message, "danger");
+        })
+        .withSuccessHandler(res => {
+          sel.innerHTML = '<option value="">-- Pilih Murid --</option>';
+          STATE_APP.muridIndividuCache = (res && res.muridList) || [];
+          STATE_APP.muridIndividuCache.forEach(m => {
+            sel.appendChild(new Option(`${m.no}. ${m.nama}`, m.nama));
+          });
+        })
+        .getMuridDanPresensiByKelas(kelas, getTanggalHariIniWIB());
     }
 
     function muatMonitoringIndividu() {
@@ -2112,58 +2158,61 @@
       const obj = STATE_APP.muridIndividuCache.find(m => m.nama === nama);
       document.getElementById('individuInfoSingkat').textContent = obj ? `${obj.nis} • ${obj.agama || 'Islam'}` : '-';
 
-      google.script.run.withSuccessHandler(res => {
-        if (!res || !res.success) return;
-        const k = res.kehadiran || { hadir: 0, sakit: 0, izin: 0, alpa: 0, dispen: 0 };
-        const p = res.pelanggaran || { totalSkor: 0, sanksi: {}, riwayat: [], akumulasiJenis: [] };
+      google.script.run
+        .withFailureHandler(err => showModal("Gagal Memuat Profil", err.message, "danger"))
+        .withSuccessHandler(res => {
+          if (!res || !res.success) return;
+          const k = res.kehadiran || { hadir: 0, sakit: 0, izin: 0, alpa: 0, dispen: 0 };
+          const p = res.pelanggaran || { totalSkor: 0, sanksi: {}, riwayat: [], akumulasiJenis: [] };
 
-        const total = (k.hadir || 0) + (k.sakit || 0) + (k.izin || 0) + (k.alpa || 0) + (k.dispen || 0);
-        document.getElementById('kpiTotalPresensi').textContent = total;
-        document.getElementById('kpiTotalHadir').textContent = k.hadir || 0;
-        document.getElementById('kpiTotalAlpha').textContent = k.alpa || 0;
-        document.getElementById('kpiJumlahPelanggaran').textContent = (p.riwayat || []).length;
-        document.getElementById('kpiTotalPoinPelanggaran').textContent = `${p.totalSkor || 0} Poin`;
+          const total = (k.hadir || 0) + (k.sakit || 0) + (k.izin || 0) + (k.alpa || 0) + (k.dispen || 0);
+          document.getElementById('kpiTotalPresensi').textContent = total;
+          document.getElementById('kpiTotalHadir').textContent = k.hadir || 0;
+          document.getElementById('kpiTotalAlpha').textContent = k.alpa || 0;
+          document.getElementById('kpiJumlahPelanggaran').textContent = (p.riwayat || []).length;
+          document.getElementById('kpiTotalPoinPelanggaran').textContent = `${p.totalSkor || 0} Poin`;
 
-        const pct = v => total > 0 ? ((v / total) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
-        document.getElementById('tbodyRekapPresensiIndividu').innerHTML = `
-          <tr><td>Hadir</td><td class="text-center fw-bold">${k.hadir || 0}</td><td class="text-center">${pct(k.hadir || 0)}</td></tr>
-          <tr><td>Sakit</td><td class="text-center fw-bold">${k.sakit || 0}</td><td class="text-center">${pct(k.sakit || 0)}</td></tr>
-          <tr><td>Izin</td><td class="text-center fw-bold">${k.izin || 0}</td><td class="text-center">${pct(k.izin || 0)}</td></tr>
-          <tr><td>Dispen</td><td class="text-center fw-bold">${k.dispen || 0}</td><td class="text-center">${pct(k.dispen || 0)}</td></tr>
-          <tr><td>Alpa</td><td class="text-center fw-bold">${k.alpa || 0}</td><td class="text-center">${pct(k.alpa || 0)}</td></tr>
-        `;
+          const pct = v => total > 0 ? ((v / total) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
+          document.getElementById('tbodyRekapPresensiIndividu').innerHTML = `
+            <tr><td>Hadir</td><td class="text-center fw-bold">${k.hadir || 0}</td><td class="text-center">${pct(k.hadir || 0)}</td></tr>
+            <tr><td>Sakit</td><td class="text-center fw-bold">${k.sakit || 0}</td><td class="text-center">${pct(k.sakit || 0)}</td></tr>
+            <tr><td>Izin</td><td class="text-center fw-bold">${k.izin || 0}</td><td class="text-center">${pct(k.izin || 0)}</td></tr>
+            <tr><td>Dispen</td><td class="text-center fw-bold">${k.dispen || 0}</td><td class="text-center">${pct(k.dispen || 0)}</td></tr>
+            <tr><td>Alpa</td><td class="text-center fw-bold">${k.alpa || 0}</td><td class="text-center">${pct(k.alpa || 0)}</td></tr>
+          `;
 
-        const sanksi = p.sanksi || {};
-        const skor = p.totalSkor || 0;
-        const banner = document.getElementById('infoSanksiIndividu');
-        const badge = document.getElementById('sanksiBadgeLevel');
-        banner.className = 'sanksi-banner shadow-sm mb-3 ';
-        badge.className = 'badge rounded-pill px-3 py-1 ';
-        if (skor === 0) { banner.classList.add('sanksi-aman'); badge.classList.add('bg-success'); }
-        else if (skor <= 100) { banner.classList.add('sanksi-ringan'); badge.classList.add('bg-primary'); }
-        else if (skor <= 200) { banner.classList.add('sanksi-sedang'); badge.classList.add('bg-warning', 'text-dark'); }
-        else { banner.classList.add('sanksi-berat'); badge.classList.add('bg-danger'); }
+          const sanksi = p.sanksi || {};
+          const skor = p.totalSkor || 0;
+          const banner = document.getElementById('infoSanksiIndividu');
+          const badge = document.getElementById('sanksiBadgeLevel');
+          banner.className = 'sanksi-banner shadow-sm mb-3 ';
+          badge.className = 'badge rounded-pill px-3 py-1 ';
+          if (skor === 0) { banner.classList.add('sanksi-aman'); badge.classList.add('bg-success'); }
+          else if (skor <= 100) { banner.classList.add('sanksi-ringan'); badge.classList.add('bg-primary'); }
+          else if (skor <= 200) { banner.classList.add('sanksi-sedang'); badge.classList.add('bg-warning', 'text-dark'); }
+          else { banner.classList.add('sanksi-berat'); badge.classList.add('bg-danger'); }
 
-        document.getElementById('sanksiHeaderIdentitas').textContent = `STATUS PEMBINAAN: ${nama} (${kelas})`;
-        badge.textContent = sanksi.rentang || `${skor} Poin`;
-        document.getElementById('sanksiJenisTeks').textContent = sanksi.jenisSanksi || '-';
-        document.getElementById('sanksiTindakLanjutTeks').textContent = sanksi.tindakLanjut || '-';
-        document.getElementById('sanksiKoordinasiTeks').textContent = sanksi.pihakKoordinasi || '-';
+          document.getElementById('sanksiHeaderIdentitas').textContent = `STATUS PEMBINAAN: ${nama} (${kelas})`;
+          badge.textContent = sanksi.rentang || `${skor} Poin`;
+          document.getElementById('sanksiJenisTeks').textContent = sanksi.jenisSanksi || '-';
+          document.getElementById('sanksiTindakLanjutTeks').textContent = sanksi.tindakLanjut || '-';
+          document.getElementById('sanksiKoordinasiTeks').textContent = sanksi.pihakKoordinasi || '-';
 
-        const tbodyPlg = document.getElementById('tbodyRekapPelanggaranIndividu');
-        const akum = p.akumulasiJenis || [];
-        if (!akum.length) {
-          tbodyPlg.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada pelanggaran tercatat.</td></tr>';
-        } else {
-          tbodyPlg.innerHTML = akum.map(item => `
-            <tr>
-              <td class="fw-semibold">${item.jenis}</td>
-              <td class="text-center">${item.kasus}x</td>
-              <td class="text-center fw-bold text-danger">${item.totalPoin} Poin</td>
-            </tr>
-          `).join('');
-        }
-      }).getMonitoringIndividu(kelas, nama);
+          const tbodyPlg = document.getElementById('tbodyRekapPelanggaranIndividu');
+          const akum = p.akumulasiJenis || [];
+          if (!akum.length) {
+            tbodyPlg.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Belum ada pelanggaran tercatat.</td></tr>';
+          } else {
+            tbodyPlg.innerHTML = akum.map(item => `
+              <tr>
+                <td class="fw-semibold">${item.jenis}</td>
+                <td class="text-center">${item.kasus}x</td>
+                <td class="text-center fw-bold text-danger">${item.totalPoin} Poin</td>
+              </tr>
+            `).join('');
+          }
+        })
+        .getMonitoringIndividu(kelas, nama);
     }
 
     /* ============================================================================
@@ -2192,7 +2241,10 @@
 
       document.getElementById("tbodySubIbadah").innerHTML = '<tr><td colspan="6" class="text-center text-primary py-3">Memuat data kokulikuler...</td></tr>';
       google.script.run
-        .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+        .withFailureHandler(err => {
+          document.getElementById("tbodySubIbadah").innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">${err.message}</td></tr>`;
+          showModal("Gagal", err.message, "danger");
+        })
         .withSuccessHandler(res => {
           if (!res || !res.success) {
             showModal("Gagal", (res && res.message) || "Gagal memuat data.", "danger");
@@ -2471,6 +2523,7 @@
       const catatan = document.getElementById("inpQuranCatatan").value;
 
       google.script.run
+        .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
         .withSuccessHandler(res => {
           showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
           if (res.success) muatDataKokulikuler();
@@ -2499,6 +2552,7 @@
       if (!pasal) { showModal("Validasi Pasal", "Isi nomor pasal terlebih dahulu!", "warning"); return; }
 
       google.script.run
+        .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
         .withSuccessHandler(res => {
           showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
           if (res.success) muatDataKokulikuler();
@@ -2538,6 +2592,7 @@
     function hapusRiwayatKitab(rowIndex) {
       mintaOtorisasiPassword("Otorisasi Hapus Riwayat", "Masukkan password otorisasi untuk menghapus riwayat kitab suci:", pwd => {
         google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
           .withSuccessHandler(res => {
             if (res && res.success) {
               showModal("Berhasil", res.message, "success");
@@ -2559,6 +2614,7 @@
       google.script.run
         .withFailureHandler(err => {
           tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-3">${err.message}</td></tr>`;
+          showModal("Gagal", err.message, "danger");
         })
         .withSuccessHandler(res => {
           const rows = (res && res.rekap) || [];
@@ -2715,6 +2771,7 @@
       google.script.run
         .withFailureHandler(err => {
           wadah.innerHTML = `<div class="text-center text-danger py-4 border rounded">${err.message}</div>`;
+          showModal("Gagal", err.message, "danger");
         })
         .withSuccessHandler(res => {
           if (!res || !res.success) {
@@ -2844,34 +2901,43 @@
       const predikat = document.getElementById('rentangPredikatInput').value;
 
       mintaOtorisasiPassword("Otorisasi Rentang Penilaian", "Masukkan password otorisasi:", pwd => {
-        google.script.run.withSuccessHandler(res => {
-          if (res && res.success) {
-            showModal("Berhasil", res.message, "success");
-            google.script.run.withSuccessHandler(init => {
-              if (init && init.rentangPenilaian) {
-                STATE_APP.rentangPenilaian = init.rentangPenilaian;
-                renderTabelRentangManual();
-                renderSubLit();
-              }
-            }).getInitData();
-          } else {
-            showModal("Gagal", (res && res.message) || "Gagal menyimpan.", "danger");
-          }
-        }).tambahRentangPenilaian({ jenis, min, max, predikat, password: pwd });
+        google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+          .withSuccessHandler(res => {
+            if (res && res.success) {
+              showModal("Berhasil", res.message, "success");
+              google.script.run
+                .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+                .withSuccessHandler(init => {
+                  if (init && init.rentangPenilaian) {
+                    STATE_APP.rentangPenilaian = init.rentangPenilaian;
+                    renderTabelRentangManual();
+                    renderSubLit();
+                  }
+                })
+                .getInitData();
+            } else {
+              showModal("Gagal", (res && res.message) || "Gagal menyimpan.", "danger");
+            }
+          })
+          .tambahRentangPenilaian({ jenis, min, max, predikat, password: pwd });
       });
     }
 
     function hapusRentang(rowIndex) {
       mintaOtorisasiPassword("Hapus Rentang Penilaian", "Masukkan password otorisasi:", pwd => {
-        google.script.run.withSuccessHandler(res => {
-          if (res && res.success) {
-            STATE_APP.rentangPenilaian = STATE_APP.rentangPenilaian.filter(r => r.rowIndex !== rowIndex);
-            renderTabelRentangManual();
-            renderSubLit();
-          } else {
-            showModal("Gagal", (res && res.message) || "Gagal menghapus.", "danger");
-          }
-        }).hapusRentangPenilaian(rowIndex, pwd);
+        google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+          .withSuccessHandler(res => {
+            if (res && res.success) {
+              STATE_APP.rentangPenilaian = STATE_APP.rentangPenilaian.filter(r => r.rowIndex !== rowIndex);
+              renderTabelRentangManual();
+              renderSubLit();
+            } else {
+              showModal("Gagal", (res && res.message) || "Gagal menghapus.", "danger");
+            }
+          })
+          .hapusRentangPenilaian(rowIndex, pwd);
       });
     }
 
@@ -3175,23 +3241,30 @@
         return;
       }
       mintaOtorisasiPassword("Otorisasi Hari Libur", `Masukkan password otorisasi untuk menyimpan hari libur ${tgl}:`, pwd => {
-        google.script.run.withSuccessHandler(res => {
-          if (res && res.success) {
-            bersihkanCacheAplikasi();
-            document.getElementById('ketLiburAdmin').value = "";
-            showModal("Berhasil", res.message, "success");
-          } else {
-            showModal("Gagal", (res && res.message) || "Gagal menyimpan.", "danger");
-          }
-        }).tambahHariLibur(tgl, ket, pwd);
+        google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+          .withSuccessHandler(res => {
+            if (res && res.success) {
+              bersihkanCacheAplikasi();
+              STATE_APP.petaLibur[tgl] = ket.trim();
+              document.getElementById('ketLiburAdmin').value = "";
+              showModal("Berhasil", res.message, "success");
+            } else {
+              showModal("Gagal", (res && res.message) || "Gagal menyimpan.", "danger");
+            }
+          })
+          .tambahHariLibur(tgl, ket, pwd);
       });
     }
 
     function jalankanKunciSheet() {
       mintaOtorisasiPassword("Konfirmasi Kunci Semua Sheet", "Masukkan password otorisasi untuk mengunci seluruh sheet database:", () => {
-        google.script.run.withSuccessHandler(res => {
-          showModal(res && res.success ? "Berhasil" : "Gagal", (res && res.message) || "Selesai.", res && res.success ? "success" : "danger");
-        }).kunciSemuaSheetDatabase();
+        google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+          .withSuccessHandler(res => {
+            showModal(res && res.success ? "Berhasil" : "Gagal", (res && res.message) || "Selesai.", res && res.success ? "success" : "danger");
+          })
+          .kunciSemuaSheetDatabase();
       });
     }
 
@@ -3371,3 +3444,6 @@
   </script>
 </body>
 </html>
+```[cite: 13]
+
+Setelah Anda *commit* ke GitHub Pages dan melakukan *hard refresh* (`Ctrl + Shift + R`), apakah masih ada pesan error tertentu di Console?
