@@ -4,8 +4,8 @@
  * Taruh di folder yang sama dengan index.html di GitHub Pages.
  */
 (function () {
-  // GANTI dengan URL Web App hasil Deploy Google Apps Script (berakhiran /exec)
-  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz-1XpvajEMOsjfHSzI9z4213Y282587tC0w-7H1qZ8oN9jK6lM5nP4qR3sT2uV1wX0y/exec";
+  // URL Web App hasil Deploy Google Apps Script (berakhiran /exec)
+  const GAS_API_URL = "https://script.google.com/macros/s/AKfycbz-1XpvajEMOsjfHSrsJCmt1nWdj2u2T8QoUdg12UdSzXwJXm9fFAWdG2RjewsIKVii/exec";
 
   // Daftar action yang mengubah data (gunakan POST)
   const WRITE_ACTIONS = new Set([
