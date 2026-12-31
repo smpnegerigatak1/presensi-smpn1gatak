@@ -6,28 +6,37 @@ on:
     paths:
       - "gas/**"
       - ".github/workflows/deploy-gas.yml"
+  workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: "20"
+
+      - name: Verify GAS files
+        run: |
+          test -f gas/appsscript.json
+          test -f gas/Code.gs
+          test -f gas/Index.html
 
       - name: Install clasp
         run: npm install -g @google/clasp@2
 
-      - name: Write clasp auth & config
+      - name: Configure clasp auth & .clasp.json
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
         run: |
-          echo "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '%s\n' "$CLASPRC_JSON" > ~/.clasprc.json
           cat <<EOF > gas/.clasp.json
-          {"scriptId":"$GAS_SCRIPT_ID","rootDir":"./gas"}
+          {"scriptId":"${GAS_SCRIPT_ID}","rootDir":"."}
           EOF
 
       - name: Push to Apps Script
