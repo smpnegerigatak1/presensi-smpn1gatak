@@ -303,6 +303,7 @@
           <button type="button" class="btn btn-sm btn-warning fw-bold rounded-pill px-3" id="btnBukaMenuAdmin" onclick="toggleAksesMenuAdmin()">🔒 Menu Admin</button>
           <button type="button" class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3 d-none" id="btnUploadTersembunyi" onclick="bukaModalUpload()">📤 Upload DB</button>
           <button type="button" class="btn btn-sm btn-dark bg-opacity-50 text-white fw-bold rounded-pill px-3 d-none" id="btnKunciSheetTersembunyi" onclick="jalankanKunciSheet()">🔐 Kunci Sheet</button>
+<button type="button" class="btn btn-sm btn-light fw-bold rounded-pill px-3 d-none" id="btnBukaKunciTersembunyi" onclick="bukaSheetSementara()">🔓 Buka Kunci 30 Menit</button>
         </div>
       </div>
 
@@ -317,7 +318,7 @@
         <button id="btnViewDashboard" class="btn btn-outline-light btn-sm py-2" onclick="switchView('dashboard')">📊 Dashboard Harian</button>
         <button id="btnViewDashboardBulanan" class="btn btn-outline-light btn-sm py-2" onclick="switchView('dashboardBulanan')">📅 Kepatuhan Bulanan</button>
         <button id="btnViewRekap" class="btn btn-outline-light btn-sm py-2" onclick="switchView('rekap')">📈 Rekap Bulanan</button>
-        <button id="btnViewKalenderTersembunyi" class="btn btn-outline-light btn-sm py-2 d-none" onclick="switchView('kalender')">🗓️ Kalender Libur</button>
+        <button id="btnViewKalenderTersembunyi" class="btn btn-outline-light btn-sm py-2" onclick="switchView('kalender'); muatKalender()">🗓️ Kalender Libur</button>
       </div>
     </div>
 
@@ -1127,8 +1128,23 @@
 
     <!-- VIEW 8 (TERSEMBUNYI / ADMIN): KALENDER LIBUR -->
     <div id="viewKalender" class="view-section">
-      <div class="card custom-card p-3">
-        <h6 class="fw-bold text-dark mb-3">🗓️ Tambah Hari Libur / Cuti Bersama (Menu Admin)</h6>
+      <div class="card custom-card p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold text-dark m-0">🗓️ Kalender Libur Nasional &amp; Cuti Bersama</h6>
+          <select id="tahunKalender" class="form-select form-select-sm w-auto" onchange="renderKalender()">
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm small mb-0">
+            <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th></tr></thead>
+            <tbody id="tbodyKalender"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card custom-card p-3 d-none" id="formLiburAdmin">
+        <h6 class="fw-bold text-dark mb-3">➕ Tambah Hari Libur (Khusus Admin)</h6>
         <div class="row g-2">
           <div class="col-12 col-md-4">
             <input type="date" id="tglLiburAdmin" class="form-control form-control-sm">
@@ -1445,23 +1461,22 @@
         document.getElementById('btnBukaMenuAdmin').textContent = "🔒 Menu Admin";
         document.getElementById('btnUploadTersembunyi').classList.add('d-none');
         document.getElementById('btnKunciSheetTersembunyi').classList.add('d-none');
-        document.getElementById('btnViewKalenderTersembunyi').classList.add('d-none');
-        if (document.getElementById('viewKalender').classList.contains('active')) {
-          switchView('form');
-        }
+        document.getElementById('btnBukaKunciTersembunyi').classList.add('d-none');
+        document.getElementById('formLiburAdmin').classList.add('d-none');
         return;
       }
 
       mintaOtorisasiPassword(
         "Akses Menu Admin Tersembunyi",
-        "Masukkan password otorisasi untuk menampilkan menu Kalender Libur, Upload DB, dan Kunci Sheet:",
+        "Masukkan password otorisasi untuk menampilkan menu Tambah Libur, Upload DB, dan Kunci Sheet:",
         function() {
           STATE_APP.adminTerbuka = true;
           document.getElementById('btnBukaMenuAdmin').textContent = "🔓 Tutup Admin";
           document.getElementById('btnUploadTersembunyi').classList.remove('d-none');
           document.getElementById('btnKunciSheetTersembunyi').classList.remove('d-none');
-          document.getElementById('btnViewKalenderTersembunyi').classList.remove('d-none');
-          showModal("Mode Admin Terbuka", "Menu tersembunyi (Kalender Libur, Upload DB & Kunci Sheet) kini ditampilkan.", "success");
+        document.getElementById('btnBukaKunciTersembunyi').classList.remove('d-none');
+          document.getElementById('formLiburAdmin').classList.remove('d-none');
+          showModal("Mode Admin Terbuka", "Menu admin (Tambah Libur, Upload DB & Kunci Sheet) kini ditampilkan.", "success");
         }
       );
     }
@@ -3196,6 +3211,28 @@
     /* ============================================================================
      * MENU ADMIN TERSEMBUNYI: KALENDER LIBUR, UPLOAD DB & KUNCI SHEET
      * ============================================================================ */
+    function muatKalender() {
+      const sel = document.getElementById("tahunKalender");
+      if (!sel.dataset.siap) { sel.value = getTanggalHariIniWIB() >= "2027" ? "2027" : "2026"; sel.dataset.siap = "1"; }
+      renderKalender();
+      google.script.run
+        .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+        .withSuccessHandler(peta => { STATE_APP.petaLibur = peta || {}; renderKalender(); })
+        .getDaftarLibur();
+    }
+
+    function renderKalender() {
+      const tahun = document.getElementById("tahunKalender").value;
+      const tbody = document.getElementById("tbodyKalender");
+      const peta = STATE_APP.petaLibur || {};
+      tbody.innerHTML = "";
+      Object.keys(peta).filter(t => t.startsWith(tahun)).sort().forEach(t => {
+        const tr = tbody.insertRow();
+        const tanggal = new Date(t + "T00:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+        [tanggal, peta[t].kategori, peta[t].keterangan].forEach(v => { tr.insertCell().textContent = v; });
+      });
+    }
+
     function simpanLiburDariAdmin() {
       const tgl = document.getElementById('tglLiburAdmin').value;
       const ket = document.getElementById('ketLiburAdmin').value;
@@ -3209,6 +3246,7 @@
             bersihkanCacheAplikasi();
             document.getElementById('ketLiburAdmin').value = "";
             showModal("Berhasil", res.message, "success");
+            muatKalender();
           } else {
             showModal("Gagal", (res && res.message) || "Gagal menyimpan.", "danger");
           }
@@ -3397,6 +3435,15 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     }
-  </script>
+  
+    function bukaSheetSementara() {
+      mintaOtorisasiPassword("Buka Kunci Sheet", "Masukkan password admin:", pwd => {
+        google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+          .withSuccessHandler(res => showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger"))
+          .bukaKunciSheet(pwd);
+      });
+    }
+</script>
 </body>
 </html>
