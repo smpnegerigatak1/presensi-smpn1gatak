@@ -1,126 +1,59 @@
 /**
- * gas-bridge.js
- * Bridge GitHub Pages -> Google Apps Script Web App (/exec).
- * Mendukung JSONP untuk aksi baca dan POST untuk aksi tulis/mutasi.
+ * gas-bridge.js — meniru google.script.run di GitHub Pages.
+ * Semua permintaan dikirim lewat POST beserta kode akses guru.
  */
-window.GAS_API_URL = "https://script.google.com/macros/s/AKfycbxTy6a5XK93i6jpUBp6JzaSP6r2rGtoRa2yMGnGWiLs-Y2_7qdxw9x4DBEkbg-0Zoby/exec";
-
 (function () {
-  const READ_ACTIONS = new Set([
-    "getInitData",
-    "getMuridDanPresensiByKelas",
-    "getRekapMatriksBulanan",
-    "getDataGuruWaliMurid",
-    "getKitabSuciRiwayat",
-    "getKelasBelumPresensi",
-    "cekStatusPresensi",
-    "getProfilPelanggaranMurid",
-    "getMonitoringIndividu",
-    "getDataSubMenuKokulikuler",
-    "getRekapHapalanQuran",
-    "getRekapBulananKokulikuler",
-    "getRekapHarianSemuaKelas",
-    "getDashboardBulananSekolah",
-    "getRekapNominatifBulanan"
-  ]);
+  if (window.google && window.google.script) return;
 
-  function getEndpoint_() {
-    const url = String(window.GAS_API_URL || "").trim();
-    if (!url || url.includes("GANTI_WITH_DEPLOYMENT_ID")) return "";
-    return url;
+  const URL_API = "https://script.google.com/macros/s/AKfycbxTy6a5XK93i6jpUBp6JzaSP6r2rGtoRa2yMGnGWiLs-Y2_7qdxw9x4DBEkbg-0Zoby/exec";
+  const KUNCI = "kodeAksesPresensi";
+  let kode = "";
+  let ditolak = false;
+
+  function ambilKode() {
+    if (!kode) {
+      try { kode = sessionStorage.getItem(KUNCI) || ""; } catch (e) {}
+    }
+    if (!kode) {
+      kode = (window.prompt("Masukkan kode akses guru:") || "").trim();
+      try { sessionStorage.setItem(KUNCI, kode); } catch (e) {}
+    }
+    return kode;
   }
 
-  function postJson_(endpoint, fnName, args) {
-    return fetch(endpoint, {
+  async function panggil(action, args) {
+    const res = await fetch(URL_API, {
       method: "POST",
-      mode: "cors",
-      redirect: "follow",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: fnName, args: args || [] })
-    }).then((res) => {
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      return res.json();
+      body: JSON.stringify({ action, args, kode: ambilKode() })
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    if (data.kodeSalah && !ditolak) {
+      ditolak = true;
+      try { sessionStorage.removeItem(KUNCI); } catch (e) {}
+      window.alert("Kode akses salah. Halaman akan dimuat ulang.");
+      window.location.reload();
+    }
+    if (data.error) throw new Error(data.error);
+    return data.hasil;
+  }
+
+  function buatRunner(sukses, gagal) {
+    return new Proxy({}, {
+      get(_, nama) {
+        if (nama === "withSuccessHandler") return fn => buatRunner(fn, gagal);
+        if (nama === "withFailureHandler") return fn => buatRunner(sukses, fn);
+        return (...args) => {
+          panggil(nama, args).then(
+            hasil => { if (sukses) sukses(hasil); },
+            err => { if (gagal) gagal(err); else console.error(nama, err); }
+          );
+        };
+      }
     });
   }
 
-  function jsonpGet_(endpoint, fnName, args, timeoutMs) {
-    const limit = timeoutMs || 15000;
-    return new Promise((resolve, reject) => {
-      const cbName = "__gasCb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
-      const script = document.createElement("script");
-      let settled = false;
-
-      function cleanup() {
-        if (script.parentNode) script.parentNode.removeChild(script);
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-      }
-
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(new Error("Timeout memanggil " + fnName));
-      }, limit);
-
-      window[cbName] = (payload) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        cleanup();
-        resolve(payload || {});
-      };
-
-      const params = new URLSearchParams({
-        action: fnName,
-        args: JSON.stringify(args || []),
-        callback: cbName,
-        _ts: String(Date.now())
-      });
-
-      script.async = true;
-      script.src = endpoint + (endpoint.indexOf("?") >= 0 ? "&" : "?") + params.toString();
-      script.onerror = () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        cleanup();
-        reject(new Error("Gagal memuat JSONP untuk " + fnName));
-      };
-
-      (document.head || document.documentElement).appendChild(script);
-    });
-  }
-
-  window.callGas_ = function (fnName) {
-    const args = Array.prototype.slice.call(arguments, 1);
-
-    if (
-      window.google &&
-      window.google.script &&
-      window.google.script.run &&
-      typeof window.google.script.run[fnName] === "function"
-    ) {
-      return new Promise((resolve, reject) => {
-        window.google.script.run
-          .withFailureHandler(reject)
-          .withSuccessHandler((res) => resolve(res || {}))[fnName].apply(null, args);
-      });
-    }
-
-    const endpoint = getEndpoint_();
-    if (!endpoint) {
-      return Promise.reject(new Error("URL Web App (/exec) belum dikonfigurasi di gas-bridge.js."));
-    }
-
-    if (READ_ACTIONS.has(fnName)) {
-      return jsonpGet_(endpoint, fnName, args).catch(() => postJson_(endpoint, fnName, args));
-    }
-
-    return postJson_(endpoint, fnName, args).then((res) => {
-      if (typeof window.bersihkanCacheAplikasi === "function") {
-        window.bersihkanCacheAplikasi();
-      }
-      return res || {};
-    });
-  };
+  window.google = { script: {} };
+  Object.defineProperty(window.google.script, "run", { get: () => buatRunner() });
 })();
