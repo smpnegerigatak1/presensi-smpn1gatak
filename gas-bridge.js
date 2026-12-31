@@ -1,4 +1,4 @@
-window.GAS_API_URL = "https://script.google.com/macros/s/GANTI_WITH_DEPLOYMENT_ID/exec";
+window.GAS_API_URL = "https://script.google.com/macros/s/AKfycbz-1XpvajEMOsjfHSrsJCmt1nWdj2u2T8QoUdg12UdSzXwJXm9fFAWdG2RjewsIKVii/exec";
 
 (function () {
   const originalCallGas = window.callGas_;
