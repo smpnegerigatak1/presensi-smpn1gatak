@@ -4,12 +4,12 @@
   <base target="_top">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sistem Presensi, Kedisiplinan & Kokulikuler - SMP Negeri 1 Gatak</title>
+  <link rel="icon" href="data:,">
+  <title>Sistem Presensi, Kedisiplinan &amp; Kokulikuler - SMP Negeri 1 Gatak</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
   <style>
     :root {
       --primary-blue: #1d4ed8;
@@ -832,9 +832,12 @@
   </div>
 
   <script>
-  <script src="./gas-bridge.js?v=20261231"></script>
-  <script>
-    const STATE_APP = {
+    window.addEventListener('error', function (ev) {
+      if (ev && ev.message && ev.filename && ev.filename.indexOf('github.io') !== -1) {
+        console.error('Runtime Error:', ev.message, 'at', ev.lineno);
+      }
+    });
+
     const STATE_APP = {
       hariIni: "", daftarKelas: [], daftarGuru: [], daftarGuruWali: [],
       petaLibur: {}, masterPelanggaran: [], aturanSanksi: [], rentangPenilaian: [],
@@ -852,7 +855,7 @@
 
     function callGas_(fnName, ...args) {
       return new Promise((resolve, reject) => {
-        if (window.google && google.script && google.script.run) {
+        if (window.google && window.google.script && window.google.script.run) {
           google.script.run.withFailureHandler(reject).withSuccessHandler(resolve)[fnName](...args);
           return;
         }
@@ -944,7 +947,7 @@
       document.getElementById('modalMessage').innerHTML = message;
       document.getElementById('modalFooterButtons').innerHTML = '<button type="button" class="btn btn-secondary btn-sm px-4 fw-semibold rounded-pill" data-bs-dismiss="modal">Batal</button><button type="button" class="btn btn-primary btn-sm px-4 fw-semibold rounded-pill" id="btnConfirmModalYes">Ya, Lanjutkan</button>';
       bootstrap.Modal.getOrCreateInstance(document.getElementById('customModal')).show();
-      document.getElementById('btnConfirmModalYes').onclick = () => { bootstrap.Modal.getInstance(document.getElementById('customModal'))?.hide(); onConfirm(); };
+      document.getElementById('btnConfirmModalYes').onclick = () => { bootstrap.Modal.getOrCreateInstance(document.getElementById('customModal'))?.hide(); onConfirm(); };
     }
 
     function mintaOtorisasiPassword(judul, deskripsi, onVerified) {
@@ -964,7 +967,7 @@
       callGas_('verifikasiPasswordAksi', pwd).then(res => {
         if (res && res.valid) {
           const cb = STATE_APP.passwordCallback;
-          bootstrap.Modal.getInstance(document.getElementById('passwordModal'))?.hide();
+          bootstrap.Modal.getOrCreateInstance(document.getElementById('passwordModal'))?.hide();
           if (typeof cb === 'function') cb(pwd);
         } else { errEl.textContent = (res && res.message) || "Password salah!"; errEl.classList.remove('d-none'); }
       }).catch(() => { errEl.textContent = "Gagal memverifikasi password."; errEl.classList.remove('d-none'); });
@@ -1038,7 +1041,7 @@
       if (prev) sel.value = prev;
     }
 
-    window.onload = function() {
+    function initApp_() {
       updateLiveClockWIB(); setInterval(updateLiveClockWIB, 1000);
       const hariIni = getTanggalHariIniWIB(), p = hariIni.split('-');
       ['tanggalPresensi','kokuTanggal','langgarTanggal','filterTanggalSekolah','tglLiburAdmin'].forEach(id => document.getElementById(id).value = hariIni);
@@ -1061,7 +1064,7 @@
         isiDropdownGuruWaliKitab(STATE_APP.daftarGuruWali);
         renderDaftarJenisPelanggaran(); renderTabelRentangManual(); muatKelasBelumPresensi();
       }).catch(err => showModal("Kesalahan", err.message, "danger"));
-    };
+    }
 
     /* --- PRESENSI --- */
     function muatKelasBelumPresensi(force = false) {
@@ -1433,6 +1436,9 @@
       const csv = rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:'text/csv;charset=utf-8;'})); a.download = fn; document.body.appendChild(a); a.click(); document.body.removeChild(a);
     }
+
+    window.onload = initApp_;
   </script>
+  <script src="./gas-bridge.js?v=20261231"></script>
 </body>
 </html>
