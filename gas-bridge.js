@@ -3,7 +3,7 @@
  * Bridge GitHub Pages -> Google Apps Script Web App (/exec).
  * Mendukung JSONP untuk aksi baca dan POST untuk aksi tulis/mutasi.
  */
-window.GAS_API_URL = "https://script.google.com/macros/s/AKfycbz-1XpvajEMOsjfHSrsJCmt1nWdj2u2T8QoUdg12UdSzXwJXm9fFAWdG2RjewsIKVii/exec";
+window.GAS_API_URL = "https://script.google.com/macros/s/AKfycbxTy6a5XK93i6jpUBp6JzaSP6r2rGtoRa2yMGnGWiLs-Y2_7qdxw9x4DBEkbg-0Zoby/exec";
 
 (function () {
   const READ_ACTIONS = new Set([
