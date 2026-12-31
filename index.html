@@ -1128,7 +1128,21 @@
 
     <!-- VIEW 8 (TERSEMBUNYI / ADMIN): KALENDER LIBUR -->
     <div id="viewKalender" class="view-section">
-      <div class="card custom-card p-3 mb-3">
+      <div class="card custom-card p-3 mb-3 d-none" id="formLiburAdmin">
+        <h6 class="fw-bold text-dark mb-3">➕ Tambah Hari Libur (Khusus Admin)</h6>
+        <div class="row g-2">
+          <div class="col-12 col-md-4">
+            <input type="date" id="tglLiburAdmin" class="form-control form-control-sm">
+          </div>
+          <div class="col-12 col-md-6">
+            <input type="text" id="ketLiburAdmin" class="form-control form-control-sm" placeholder="Keterangan hari libur...">
+          </div>
+          <div class="col-12 col-md-2">
+            <button type="button" class="btn btn-primary btn-sm w-100 fw-bold" onclick="simpanLiburDariAdmin()">+ Simpan Libur</button>
+          </div>
+        </div>
+      </div>
+      <div class="card custom-card p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <h6 class="fw-bold text-dark m-0">🗓️ Kalender Libur Nasional &amp; Cuti Bersama</h6>
           <select id="tahunKalender" class="form-select form-select-sm w-auto" onchange="renderKalender()">
@@ -1141,20 +1155,6 @@
             <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th></tr></thead>
             <tbody id="tbodyKalender"></tbody>
           </table>
-        </div>
-      </div>
-      <div class="card custom-card p-3 d-none" id="formLiburAdmin">
-        <h6 class="fw-bold text-dark mb-3">➕ Tambah Hari Libur (Khusus Admin)</h6>
-        <div class="row g-2">
-          <div class="col-12 col-md-4">
-            <input type="date" id="tglLiburAdmin" class="form-control form-control-sm">
-          </div>
-          <div class="col-12 col-md-6">
-            <input type="text" id="ketLiburAdmin" class="form-control form-control-sm" placeholder="Keterangan hari libur...">
-          </div>
-          <div class="col-12 col-md-2">
-            <button type="button" class="btn btn-primary btn-sm w-100 fw-bold" onclick="simpanLiburDariAdmin()">+ Simpan Libur</button>
-          </div>
         </div>
       </div>
     </div>
