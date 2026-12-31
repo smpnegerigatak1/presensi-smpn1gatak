@@ -3,539 +3,461 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="data:," />
-  <title>SMP Negeri 1 Gatak — Sistem Presensi & Monitoring</title>
+  <title>Presensi & Kokulikuler — SMP Negeri 1 Gatak</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <style>
-    :root {
-      --bg-app: #f3f6fb;
-      --blue-1: #0d47a1;
-      --blue-2: #1976d2;
-      --card-radius: 16px;
-    }
-    body { background: var(--bg-app); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1e293b; }
-    .hero-header { background: linear-gradient(135deg, var(--blue-1), var(--blue-2)); color: #fff; border-radius: 20px; padding: 20px 24px; box-shadow: 0 10px 28px rgba(13, 71, 161, 0.18); }
-    .nav-pills .nav-link { color: #fff; background: rgba(255, 255, 255, 0.14); border-radius: 10px; font-weight: 600; font-size: 0.9rem; padding: 8px 14px; }
-    .nav-pills .nav-link.active { background: #fff; color: var(--blue-1); }
-    .card-panel { background: #fff; border: 0; border-radius: var(--card-radius); box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06); }
-    .stat-pill { border-radius: 12px; color: #fff; font-weight: 700; padding: 8px 14px; font-size: 0.88rem; }
-    .btn-outline-dispen { color: #6f42c1; border-color: #6f42c1; }
-    .btn-check:checked + .btn-outline-dispen { background-color: #6f42c1; color: #fff; }
-    .matrix-wrap { overflow-x: auto; max-height: 70vh; }
-    .matrix-table th, .matrix-table td { font-size: 0.78rem; white-space: nowrap; vertical-align: middle; padding: 5px 6px; }
-    .st-H { background: #dcfce7; color: #166534; font-weight: 700; }
-    .st-S { background: #fef9c3; color: #854d0e; font-weight: 700; }
-    .st-I { background: #e0f2fe; color: #075985; font-weight: 700; }
-    .st-A { background: #fee2e2; color: #991b1b; font-weight: 700; }
-    .st-D { background: #ede9fe; color: #5b21b6; font-weight: 700; }
-    @media print { .no-print { display: none !important; } body { background: #fff; } .card-panel { box-shadow: none; } }
+    body { background: #f4f6f9; }
+    .nav-pills .nav-link.active { background-color: #0d6efd; }
+    .card { border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
   </style>
 </head>
 <body>
-  <div class="container-fluid py-3 px-lg-4">
-    <header class="hero-header mb-3 no-print">
-      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-        <div>
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-            <span class="badge bg-light text-primary fw-bold">KABUPATEN SUKOHARJO</span>
-            <span class="badge bg-dark bg-opacity-25" id="clockBadge">Memuat waktu...</span>
-          </div>
-          <h1 class="h4 fw-bold mb-0">SMP NEGERI 1 GATAK</h1>
-          <div class="small opacity-90">Sistem Presensi Harian, Kedisiplinan, Kokulikuler &amp; Penilaian Literasi/Numerasi (Senin–Sabtu)</div>
-        </div>
-        <button type="button" class="btn btn-warning fw-bold rounded-pill px-3" onclick="bukaModalAdmin()">Menu Admin</button>
+  <nav class="navbar navbar-dark bg-primary mb-4">
+    <div class="container">
+      <span class="navbar-brand fw-bold">SMP Negeri 1 Gatak — Sistem Presensi & Kokulikuler</span>
+      <span class="text-white-50 small" id="statusKoneksi">Memuat...</span>
+    </div>
+  </nav>
+
+  <div class="container pb-5">
+    <ul class="nav nav-pills mb-4" id="mainTabs">
+      <li class="nav-item"><button class="nav-link active" data-tab="presensi" onclick="switchTab('presensi', this)">Presensi Harian</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="kokulikuler" onclick="switchTab('kokulikuler', this)">Kokulikuler</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="monitoring" onclick="switchTab('monitoring', this)">Monitoring Siswa</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="admin" onclick="switchTab('admin', this)">Admin & Rekap</button></li>
+    </ul>
+
+    <div id="bannerLibur" class="alert alert-warning d-none d-flex justify-content-between align-items-center mb-3">
+      <div><strong>Info Libur:</strong> <span id="teksPesanLibur"></span></div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-dark" onclick="keputusanLibur(true)">Tetap Isi</button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="keputusanLibur(false)">Batal</button>
       </div>
+    </div>
 
-      <ul class="nav nav-pills gap-2" id="mainNav">
-        <li class="nav-item"><button class="nav-link active" data-tab="presensi" onclick="switchTab('presensi', this)">Form Presensi</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="pelanggaran" onclick="switchTab('pelanggaran', this)">Catat Pelanggaran</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="profil" onclick="switchTab('profil', this)">Profil Murid</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="kokulikuler" onclick="switchTab('kokulikuler', this)">Kokulikuler</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="dashboard" onclick="switchTab('dashboard', this)">Dashboard Harian</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="kepatuhan" onclick="switchTab('kepatuhan', this)">Kepatuhan Bulanan</button></li>
-        <li class="nav-item"><button class="nav-link" data-tab="rekap" onclick="switchTab('rekap', this)">Rekap Bulanan</button></li>
-      </ul>
-    </header>
-
-    <section id="tab-presensi" class="tab-pane-section">
-      <div class="card card-panel p-3 p-md-4 mb-3">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-4">
-            <label class="form-label fw-semibold">Nama Guru / Pengampu:</label>
-            <select id="pilihGuru" class="form-select"><option value="">-- Pilih Guru --</option></select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold">Pilih Kelas:</label>
-            <select id="pilihKelas" class="form-select" onchange="muatPresensiKelas()"><option value="">-- Pilih Kelas --</option></select>
-          </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold" id="labelTanggalPresensi">Tanggal Presensi (Terkunci Hari Ini):</label>
-            <div class="input-group">
-              <button type="button" class="btn btn-outline-secondary" onclick="geserTanggalPresensi(-1)">&laquo;</button>
-              <input type="date" id="tanggalPresensi" class="form-control text-center fw-bold" onchange="muatPresensiKelas()" disabled />
-              <button type="button" class="btn btn-outline-secondary" onclick="geserTanggalPresensi(1)">&raquo;</button>
-              <button type="button" class="btn btn-outline-warning" id="btnKunciTanggal" title="Buka/Kunci Tanggal (PIN)" onclick="toggleKunciTanggal()">&#128274;</button>
-            </div>
+    <!-- TAB PRESENSI -->
+    <section id="tab-presensi" class="card p-4">
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Kelas</label>
+          <select id="presensiKelas" class="form-select" onchange="cekDanLoadMurid()"></select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Tanggal</label>
+          <div class="input-group">
+            <button class="btn btn-outline-secondary" type="button" onclick="geserTanggal(-1)">&lt;</button>
+            <input type="date" id="presensiTanggal" class="form-control" onchange="cekDanLoadMurid()" />
+            <button class="btn btn-outline-secondary" type="button" onclick="geserTanggal(1)">&gt;</button>
           </div>
         </div>
-        <div id="bannerSudahDiisi" class="alert alert-info mt-3 mb-0 d-none d-flex justify-content-between align-items-center">
-          <div>Presensi tanggal ini sudah tercatat (Pengisi: <strong id="infoGuruPengisi">-</strong>).</div>
-          <button type="button" class="btn btn-sm btn-primary" onclick="aktifkanModeEditPresensi()">Edit (PIN)</button>
+        <div class="col-md-5">
+          <label class="form-label">Guru / Pencatat</label>
+          <select id="presensiPencatat" class="form-select"></select>
         </div>
       </div>
 
-      <div class="card card-panel p-3 p-md-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <div class="d-flex align-items-center gap-2">
-            <h2 class="h6 fw-bold mb-0">Daftar Murid</h2>
-            <span class="badge bg-primary-subtle text-primary" id="totalMuridBadge">Total: 0 Murid</span>
-          </div>
-          <div class="d-flex flex-wrap gap-2">
-            <input type="search" id="cariMuridPresensi" class="form-control form-control-sm" placeholder="Cari nama murid..." oninput="filterTabelPresensi()" />
-            <button type="button" class="btn btn-sm btn-outline-success" onclick="setSemuaStatus('Hadir')">Semua Hadir</button>
-          </div>
-        </div>
+      <div class="table-responsive mb-3">
+        <table class="table table-bordered table-sm align-middle">
+          <thead class="table-light">
+            <tr><th>No</th><th>NIS</th><th>Nama</th><th>Status</th><th>Keterangan</th></tr>
+          </thead>
+          <tbody id="tbodyPresensi"></tbody>
+        </table>
+      </div>
+      <button class="btn btn-primary" onclick="simpanPresensiForm()">Simpan Presensi</button>
+    </section>
 
-        <div id="statContainer" class="d-flex flex-wrap gap-2 mb-3" style="display:none;">
-          <div class="stat-pill bg-success">Hadir: <span id="statHadir">0</span></div>
-          <div class="stat-pill bg-warning text-dark">Sakit: <span id="statSakit">0</span></div>
-          <div class="stat-pill bg-info text-dark">Izin: <span id="statIzin">0</span></div>
-          <div class="stat-pill bg-danger">Alpa: <span id="statAlpa">0</span></div>
-          <div class="stat-pill" style="background:#6f42c1;">Dispen: <span id="statDispen">0</span></div>
+    <!-- TAB KOKULIKULER -->
+    <section id="tab-kokulikuler" class="card p-4 d-none">
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Kelas</label>
+          <select id="kokuKelas" class="form-select" onchange="muatKokulikuler()"></select>
         </div>
+        <div class="col-md-4">
+          <label class="form-label">Guru Pendamping</label>
+          <select id="kokuPencatat" class="form-select"></select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label">Guru Wali (Kitab Suci)</label>
+          <select id="kokuGuruWali" class="form-select" onchange="muatSiswaKitabSuci()"></select>
+        </div>
+      </div>
 
-        <div class="table-responsive">
-          <table class="table table-hover align-middle">
-            <thead class="table-light">
-              <tr>
-                <th style="width:60px;">No</th>
-                <th style="width:160px;">NIS / NISN</th>
-                <th>Nama Murid</th>
-                <th style="width:110px;">Agama</th>
-                <th class="text-center" style="width:360px;">Status Kehadiran</th>
-              </tr>
-            </thead>
-            <tbody id="tabelMurid"></tbody>
-          </table>
-        </div>
-
-        <div class="d-grid mt-3">
-          <button type="button" id="btnSimpanPresensi" class="btn btn-primary btn-lg fw-bold" onclick="simpanPresensi()">Simpan Presensi</button>
-        </div>
+      <div class="table-responsive mb-3">
+        <table class="table table-bordered table-sm align-middle">
+          <thead class="table-light">
+            <tr><th>NIS</th><th>Nama</th><th>Literasi</th><th>Numerasi</th><th>Aktif</th><th>Catatan</th></tr>
+          </thead>
+          <tbody id="tbodyKokulikuler"></tbody>
+        </table>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-success" onclick="simpanSubLit()">Simpan Literasi & Numerasi</button>
+        <button class="btn btn-outline-primary" onclick="simpanSubIbadahForm()">Simpan Ibadah</button>
+        <button class="btn btn-outline-dark" onclick="kirimSetoranQuranForm()">Simpan Setoran Al-Qur'an</button>
+        <button class="btn btn-outline-secondary" onclick="kirimBacaanAlkitabForm()">Simpan Bacaan Alkitab</button>
       </div>
     </section>
 
-    <section id="tab-pelanggaran" class="tab-pane-section d-none">
-      <div class="card card-panel p-3 p-md-4">
-        <h2 class="h6 fw-bold mb-3">Catat Pelanggaran Siswa</h2>
-        <div class="row g-3">
-          <div class="col-md-4"><label class="form-label">Pilih Kelas:</label><select id="langgarKelas" class="form-select" onchange="muatMuridPelanggaran()"></select></div>
-          <div class="col-md-4"><label class="form-label">Nama Murid:</label><select id="langgarMurid" class="form-select"><option value="">-- Pilih Murid --</option></select></div>
-          <div class="col-md-4"><label class="form-label">Jenis Pelanggaran:</label><select id="langgarJenis" class="form-select"></select></div>
-          <div class="col-12"><label class="form-label">Catatan / kronologi tambahan (opsional):</label><textarea id="langgarCatatan" class="form-control" rows="2"></textarea></div>
-          <div class="col-12"><button type="button" class="btn btn-danger fw-bold" onclick="tampilkanPesan('Info', 'Gunakan modul pelanggaran sesuai kebijakan BK/Kesiswaan.', 'info')">Simpan Pelanggaran</button></div>
+    <!-- TAB MONITORING -->
+    <section id="tab-monitoring" class="card p-4 d-none">
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Kelas</label>
+          <select id="monKelas" class="form-select"></select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">NIS Siswa</label>
+          <input type="text" id="monNis" class="form-control" placeholder="Masukkan NIS" />
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+          <button class="btn btn-primary w-100" onclick="muatMonitoringIndividuUI()">Cari Profil</button>
         </div>
       </div>
+      <div id="hasilMonitoring" class="border rounded p-3 bg-light">Belum ada data dimuat.</div>
     </section>
 
-    <section id="tab-profil" class="tab-pane-section d-none">
-      <div class="card card-panel p-3 p-md-4">
-        <h2 class="h6 fw-bold mb-3">Profil Murid</h2>
-        <div class="row g-3 mb-3">
-          <div class="col-md-5"><label class="form-label">Pilih Kelas:</label><select id="individuKelas" class="form-select" onchange="muatMuridIndividu()"></select></div>
-          <div class="col-md-7"><label class="form-label">Nama Murid:</label><select id="individuMurid" class="form-select" onchange="renderProfilIndividu()"><option value="">-- Pilih Murid --</option></select></div>
-        </div>
-        <div id="profilDetail" class="border rounded p-3 bg-light small text-muted">Pilih kelas dan murid untuk melihat ringkasan.</div>
+    <!-- TAB ADMIN -->
+    <section id="tab-admin" class="card p-4 d-none">
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <button class="btn btn-warning" onclick="cekKelasBelum()">Cek Kelas Belum Presensi</button>
+        <button class="btn btn-info" onclick="muatRekapQuran()">Rekap Hapalan Al-Qur'an</button>
+        <button class="btn btn-danger" onclick="kunciSheetAdmin()">Kunci Sheet Database</button>
       </div>
-    </section>
-
-    <section id="tab-kokulikuler" class="tab-pane-section d-none">
-      <div class="card card-panel p-3 p-md-4">
-        <div class="mb-3">
-          <h2 class="h6 fw-bold mb-0">Modul Kokulikuler</h2>
-          <div class="small text-muted">Terintegrasi dengan Guru Wali untuk penilaian Kitab Suci</div>
-        </div>
-        <ul class="nav nav-pills mb-3 gap-2">
-          <li class="nav-item"><button class="nav-link active text-bg-primary" data-sub="kitab" onclick="switchKokulikulerSub('kitab', this)">Kitab Suci (Al-Qur'an &amp; Alkitab)</button></li>
-          <li class="nav-item"><button class="nav-link" data-sub="hafalan" onclick="switchKokulikulerSub('hafalan', this)">Rekap Hafalan</button></li>
-          <li class="nav-item"><button class="nav-link" data-sub="literasi" onclick="switchKokulikulerSub('literasi', this)">Literasi &amp; Numerasi (3x)</button></li>
-        </ul>
-        <div id="sub-kitab">
-          <div class="row g-3 mb-3">
-            <div class="col-md-4"><label class="form-label fw-semibold">Pilih Guru Wali:</label><select id="kitabPilihGuruWali" class="form-select" onchange="onGuruWaliKitabChange()"><option value="">-- Semua Guru Wali --</option></select></div>
-            <div class="col-md-4"><label class="form-label fw-semibold">Pilih Murid:</label><select id="kitabPilihMurid" class="form-select" onchange="muatRiwayatKitabSuci()"><option value="">-- Tidak ada murid --</option></select></div>
-            <div class="col-md-4"><label class="form-label fw-semibold">Kitab Suci:</label><select id="kitabJenis" class="form-select"><option value="Al-Qur'an">Al-Qur'an</option><option value="Alkitab">Alkitab</option></select></div>
-            <div class="col-md-5"><label class="form-label">Surat / Kitab &amp; Ayat:</label><input type="text" id="kitabAyat" class="form-control" placeholder="Contoh: Juz 30 / An-Naba 1-15" /></div>
-            <div class="col-md-3"><label class="form-label">Jenis / Kelancaran:</label><select id="kitabKelancaran" class="form-select"><option value="Lancar">Lancar</option><option value="Cukup">Cukup</option><option value="Perlu Mengulang">Perlu Mengulang</option></select></div>
-            <div class="col-md-4"><label class="form-label">Catatan:</label><input type="text" id="kitabCatatan" class="form-control" /></div>
-            <div class="col-12"><button type="button" class="btn btn-success fw-bold" onclick="simpanSetoranKitab()">Simpan Setoran Kitab Suci</button></div>
-          </div>
-          <h3 class="h6 fw-bold">Riwayat Setoran / Bacaan Kitab Suci</h3>
-          <div class="table-responsive">
-            <table class="table table-sm table-bordered align-middle">
-              <thead class="table-primary"><tr><th>Tanggal</th><th>Nama Murid</th><th>Kitab Suci</th><th>Surat / Kitab &amp; Ayat</th><th>Jenis / Kelancaran</th><th>Catatan</th><th>Aksi</th></tr></thead>
-              <tbody id="tabelRiwayatKitab"><tr><td colspan="7" class="text-center text-muted py-3">Belum ada riwayat.</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-        <div id="sub-hafalan" class="d-none"><div class="alert alert-secondary small mb-0">Rekap hafalan per murid &amp; per kelas mengikuti status terakhir (Lancar / Cukup / Perlu Mengulang).</div></div>
-        <div id="sub-literasi" class="d-none"><div id="rentangInfoBadge" class="small text-muted mb-2"></div><div class="alert alert-secondary small mb-0">Penilaian Literasi &amp; Numerasi (3x) dengan skor keaktifan non-aktif secara default.</div></div>
-      </div>
-    </section>
-
-    <section id="tab-dashboard" class="tab-pane-section d-none">
-      <div class="card card-panel p-3 p-md-4"><h2 class="h6 fw-bold mb-2">Dashboard Harian</h2><div class="small text-muted" id="dashboardSummary">Pilih kelas di Form Presensi untuk memperbarui ringkasan harian.</div></div>
-    </section>
-
-    <section id="tab-kepatuhan" class="tab-pane-section d-none">
-      <div class="card card-panel p-3 p-md-4"><h2 class="h6 fw-bold mb-2">Kepatuhan Bulanan</h2><div class="small text-muted">Pantauan ketepatan pengisian presensi harian per kelas.</div></div>
-    </section>
-
-    <section id="tab-rekap" class="tab-pane-section d-none">
-      <div class="card card-panel p-3 p-md-4 mb-3 no-print">
-        <div class="row g-3 align-items-end">
-          <div class="col-md-3"><label class="form-label fw-semibold">Pilih Kelas:</label><select id="rekapKelas" class="form-select"></select></div>
-          <div class="col-md-3"><label class="form-label fw-semibold">Bulan:</label><select id="rekapBulan" class="form-select"><option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option><option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option><option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12" selected>Desember</option></select></div>
-          <div class="col-md-2"><label class="form-label fw-semibold">Tahun:</label><select id="rekapTahun" class="form-select"><option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option></select></div>
-          <div class="col-md-4 d-flex gap-2">
-            <button type="button" class="btn btn-primary fw-bold flex-fill" onclick="muatRekapBulanan()">Tampilkan Nominatif</button>
-            <button type="button" class="btn btn-outline-dark" onclick="window.print()">Cetak</button>
-            <button type="button" class="btn btn-outline-success" onclick="exportRekapCsv()">CSV</button>
-          </div>
-        </div>
-      </div>
-      <div class="card card-panel p-3 p-md-4">
-        <div class="mb-2"><div class="fw-bold">SMP NEGERI 1 GATAK &bull; KABUPATEN SUKOHARJO</div><div class="small text-muted" id="judulNominatif">DAFTAR NOMINATIF</div></div>
-        <div class="matrix-wrap"><table class="table table-bordered matrix-table mb-0"><thead id="rekapThead" class="table-light"></thead><tbody id="rekapTbody"></tbody></table></div>
-      </div>
+      <pre id="outputAdmin" class="bg-dark text-white p-3 rounded small">Siap.</pre>
     </section>
   </div>
 
-  <div class="modal fade" id="modalPesan" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content"><div class="modal-body text-center p-4"><div id="modalIcon" class="fs-2 fw-bold mb-2"></div><h5 id="modalJudul" class="fw-bold mb-1"></h5><p id="modalTeks" class="small text-muted mb-3"></p><button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">OK</button></div></div>
+  <!-- MODAL -->
+  <div class="modal fade" id="appModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalTitle">Info</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+        </div>
+      </div>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="./gas-bridge.js?v=20261231"></script>
   <script>
-    const STATE_APP = { hariIni: "", tanggalTerkunci: true, modeEdit: false, statusSudahDiisi: false, muridAktifCache: [], muridIndividuCache: [], rentangPenilaian: [], rekapTerakhir: null };
+    const STATE_APP = {
+      petaLibur: {},
+      modeEdit: false,
+      muridPresensi: [],
+      muridKokulikulerCache: []
+    };
 
-    function bersihkanCacheAplikasi() { STATE_APP.rekapTerakhir = null; }
-
-    function isBarisHeaderMurid_(m) {
-      const no = String((m && m.no) ?? "").trim().toUpperCase();
-      const nis = String((m && m.nis) ?? "").trim().toUpperCase();
-      const nama = String((m && m.nama) ?? "").trim().toUpperCase();
-      if (!nama) return true;
-      if (/^(NO\.?|NOMOR|RIWAYAT\s+PENGISIAN|LOG_)/.test(no) && /^(NAMA|SISWA|MURID)/.test(nama)) return true;
-      if (no === "NO" && (nis === "NIS" || nis === "NIS / NISN")) return true;
-      if (["NAMA", "NAMA SISWA", "NAMA MURID", "NO. NAMA"].indexOf(nama) >= 0) return true;
-      return false;
+    function showModal(title, message, type = "info") {
+      const el = document.getElementById("appModal");
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = `<div class="alert alert-${type} mb-0">${message}</div>`;
+      bootstrap.Modal.getOrCreateInstance(el).show();
     }
 
-    function isLabelGuruTidakValid_(v) {
-      const s = String(v || "").trim();
-      return !s || /^\d+$/.test(s) || /^\d+[\.\)]\s*\d*[A-Za-z]+$/i.test(s) || /^(VII|VIII|IX)\s*[A-I]$/i.test(s) || /^[789](ABCD|EFGHI|[A-I])$/i.test(s) || /^(NO|NIP|NUPTK|GURU\s*WALI|NAMA|KELAS|ROMBEL)$/i.test(s);
-    }
-
-    function getRentangAman_() {
-      if (Array.isArray(STATE_APP.rentangPenilaian)) return STATE_APP.rentangPenilaian;
-      if (STATE_APP.rentangPenilaian && Array.isArray(STATE_APP.rentangPenilaian.rows)) return STATE_APP.rentangPenilaian.rows;
-      return [];
-    }
-
-    function tampilkanPesan(judul, teks, tipe) {
-      const t = tipe || "info";
-      const iconMap = { success: '<span class="text-success">&#10003;</span>', error: '<span class="text-danger">&#10007;</span>', info: '<span class="text-primary">&#9432;</span>' };
-      document.getElementById("modalIcon").innerHTML = iconMap[t] || iconMap.info;
-      document.getElementById("modalJudul").textContent = judul;
-      document.getElementById("modalTeks").textContent = teks;
-      bootstrap.Modal.getOrCreateInstance(document.getElementById("modalPesan")).show();
-    }
-
-    function switchTab(tabName, btnEl) {
-      document.querySelectorAll(".tab-pane-section").forEach(el => el.classList.add("d-none"));
-      const target = document.getElementById("tab-" + tabName);
-      if (target) target.classList.remove("d-none");
-      document.querySelectorAll("#mainNav .nav-link").forEach(el => el.classList.remove("active"));
-      if (btnEl) btnEl.classList.add("active");
-      if (tabName === "rekap") muatRekapBulanan();
-      if (tabName === "kokulikuler") onGuruWaliKitabChange();
-    }
-
-    function switchKokulikulerSub(subName, btnEl) {
-      ["kitab", "hafalan", "literasi"].forEach(s => document.getElementById("sub-" + s).classList.toggle("d-none", s !== subName));
-      document.querySelectorAll("#tab-kokulikuler .nav-pills .nav-link").forEach(b => b.classList.remove("active", "text-bg-primary"));
-      if (btnEl) btnEl.classList.add("active", "text-bg-primary");
-    }
-
-    function startClockWIB() {
-      const update = () => {
-        const now = new Date();
-        const fmt = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(now);
-        document.getElementById("clockBadge").textContent = fmt.replace(".", ":") + " WIB";
-      };
-      update();
-      setInterval(update, 1000);
-    }
-
-    function isiSelectKelas(ids, kelasList) {
-      const list = Array.isArray(kelasList) && kelasList.length ? kelasList : ["VII A","VII B","VII C","VII D","VII E","VII F","VII G","VII H","VII I","VIII A","VIII B","VIII C","VIII D","VIII E","VIII F","VIII G","VIII H","VIII I","IX A","IX B","IX C","IX D","IX E","IX F","IX G","IX H","IX I"];
-      ids.forEach(id => {
-        const sel = document.getElementById(id);
-        if (!sel) return;
-        const prev = sel.value;
-        sel.innerHTML = '<option value="">-- Pilih Kelas --</option>';
-        list.forEach(k => sel.appendChild(new Option(k, k)));
-        if (prev && list.indexOf(prev) >= 0) sel.value = prev;
-      });
-    }
-
-    function isiDropdownGuru(guruArr) {
-      const sel = document.getElementById("pilihGuru");
-      if (!sel) return;
-      const bersih = Array.from(new Set((guruArr || []).map(g => String(g || "").trim()).filter(g => !isLabelGuruTidakValid_(g))));
-      sel.innerHTML = '<option value="">-- Pilih Guru --</option>';
-      bersih.forEach(g => sel.appendChild(new Option(g, g)));
-    }
-
-    function isiDropdownGuruWaliKitab(guruWaliArr) {
-      const sel = document.getElementById("kitabPilihGuruWali");
-      if (!sel) return;
-      const prev = sel.value;
-      const bersih = Array.from(new Set((guruWaliArr || []).map(g => String(g || "").trim()).filter(g => !isLabelGuruTidakValid_(g))));
-      sel.innerHTML = '<option value="">-- Semua Guru Wali --</option>';
-      bersih.forEach(g => sel.appendChild(new Option(g, g)));
-      if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
-    }
-
-    async function initAplikasi() {
-      startClockWIB();
-      try {
-        const init = await window.callGas_("getInitData");
-        if (!init || !init.success) throw new Error((init && init.message) || "Gagal memuat data awal");
-        STATE_APP.hariIni = init.hariIni || new Date().toISOString().slice(0, 10);
-        STATE_APP.rentangPenilaian = init.rentangPenilaian;
-        document.getElementById("tanggalPresensi").value = STATE_APP.hariIni;
-
-        isiSelectKelas(["pilihKelas", "langgarKelas", "individuKelas", "rekapKelas"], init.daftarKelas);
-        document.getElementById("pilihKelas").value = "VII A";
-        document.getElementById("rekapKelas").value = "VII A";
-
-        isiDropdownGuru(init.daftarGuru);
-        isiDropdownGuruWaliKitab(init.daftarGuruWali);
-
-        const pel = (init.referensiPelanggaran && init.referensiPelanggaran.pelanggaran) || [];
-        const selPel = document.getElementById("langgarJenis");
-        selPel.innerHTML = '<option value="">-- Pilih Pelanggaran --</option>';
-        pel.forEach(p => selPel.appendChild(new Option(p.jenis + " (" + p.poin + " poin)", p.id)));
-
-        const rentang = getRentangAman_();
-        if (rentang.length) document.getElementById("rentangInfoBadge").textContent = "Rentang Penilaian: " + rentang.map(r => r.label || r[0]).filter(Boolean).join(" • ");
-
-        await muatPresensiKelas();
-      } catch (err) {
-        tampilkanPesan("Kesalahan", err && err.message ? err.message : String(err), "error");
-      }
-    }
-
-    async function geserTanggalPresensi(deltaHari) {
-      if (STATE_APP.tanggalTerkunci) {
-        if (!(await verifikasiPinDialog())) return;
-        setKunciTanggal(false);
-      }
-      const inp = document.getElementById("tanggalPresensi");
-      const d = new Date((inp.value || STATE_APP.hariIni) + "T00:00:00");
-      d.setDate(d.getDate() + deltaHari);
-      inp.value = d.toISOString().slice(0, 10);
-      await muatPresensiKelas();
-    }
-
-    function setKunciTanggal(locked) {
-      STATE_APP.tanggalTerkunci = locked;
-      document.getElementById("tanggalPresensi").disabled = locked;
-      document.getElementById("labelTanggalPresensi").textContent = locked ? "Tanggal Presensi (Terkunci Hari Ini):" : "Tanggal Presensi (Mode Terbuka):";
-    }
-
-    async function toggleKunciTanggal() {
-      if (!STATE_APP.tanggalTerkunci) return setKunciTanggal(true);
-      if (await verifikasiPinDialog()) setKunciTanggal(false);
-    }
-
-    async function verifikasiPinDialog() {
-      const pin = prompt("Masukkan PIN Admin / Pengelola:");
-      if (pin === null) return false;
-      const res = await window.callGas_("verifikasiPin", pin);
-      if (!res || !res.success) { tampilkanPesan("Akses Ditolak", "PIN tidak valid.", "error"); return false; }
-      return true;
-    }
-
-    async function aktifkanModeEditPresensi() {
-      if (!(await verifikasiPinDialog())) return;
-      STATE_APP.modeEdit = true;
-      setFormLocked(false);
-    }
-
-    function setFormLocked(locked) {
-      document.querySelectorAll(".status-radio").forEach(r => { r.disabled = locked; });
-      document.getElementById("btnSimpanPresensi").disabled = locked;
-    }
-
-    async function muatPresensiKelas() {
-      const kelas = document.getElementById("pilihKelas").value;
-      const tanggal = document.getElementById("tanggalPresensi").value || STATE_APP.hariIni;
-      const tbody = document.getElementById("tabelMurid");
-      if (!kelas) return;
-      try {
-        const bundle = await window.callGas_("getMuridDanPresensiByKelas", kelas, tanggal);
-        if (!bundle || !bundle.success) {
-          STATE_APP.muridAktifCache = [];
-          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">' + ((bundle && bundle.message) || "Gagal memuat murid kelas " + kelas) + "</td></tr>";
-          document.getElementById("totalMuridBadge").textContent = "Total: 0 Murid";
-          document.getElementById("statContainer").style.display = "none";
+    function callGas(method, ...args) {
+      return new Promise((resolve, reject) => {
+        if (typeof google === "undefined" || !google.script || !google.script.run) {
+          reject(new Error("Koneksi Google Apps Script tidak tersedia."));
           return;
         }
-        STATE_APP.statusSudahDiisi = Boolean(bundle.statusSudahDiisi);
-        STATE_APP.modeEdit = false;
-        STATE_APP.muridAktifCache = (bundle.muridList || []).filter(m => !isBarisHeaderMurid_(m));
-        document.getElementById("bannerSudahDiisi").classList.toggle("d-none", !STATE_APP.statusSudahDiisi);
-        document.getElementById("infoGuruPengisi").textContent = bundle.guruPengisi || "Tercatat";
-        const list = STATE_APP.muridAktifCache;
-        document.getElementById("totalMuridBadge").textContent = "Total: " + list.length + " Murid";
-        document.getElementById("statContainer").style.display = list.length ? "flex" : "none";
-        if (!list.length) { tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Tidak ada data murid valid pada sheet ' + kelas + ".</td></tr>"; setFormLocked(true); return; }
-        tbody.innerHTML = list.map((m, idx) => '<tr data-nama="' + String(m.nama || "").toLowerCase() + '"><td class="text-muted">' + (idx + 1) + '</td><td class="small">' + (m.nis || "-") + '</td><td class="fw-bold">' + m.nama + '</td><td class="small">' + (m.agama || "Islam") + '</td><td class="text-center"><div class="btn-group btn-group-sm">' + ["Hadir","Sakit","Izin","Alpa","Dispen"].map(st => { const cls = st==="Hadir"?"success":st==="Sakit"?"warning":st==="Izin"?"info":st==="Alpa"?"danger":"dispen"; const id = "st_"+idx+"_"+st; return '<input type="radio" class="btn-check status-radio" name="absen_'+idx+'" id="'+id+'" value="'+st+'" '+(m.status===st?"checked":"")+' onchange="updateStatistik()"><label class="btn btn-outline-'+cls+'" for="'+id+'">'+st+'</label>'; }).join("") + "</div></td></tr>").join("");
-        updateStatistik();
-        setFormLocked(STATE_APP.statusSudahDiisi);
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(err => reject(err || new Error("Gagal menghubungi server.")))
+          [method](...args);
+      });
+    }
+
+    function switchTab(tabName, btn) {
+      document.querySelectorAll("#mainTabs .nav-link").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      ["presensi", "kokulikuler", "monitoring", "admin"].forEach(id => {
+        document.getElementById(`tab-${id}`).classList.toggle("d-none", id !== tabName);
+      });
+    }
+
+    function kunciTanggalPresensiHariIni() {
+      return document.getElementById("presensiTanggal").value;
+    }
+
+    function geserTanggal(delta) {
+      const inp = document.getElementById("presensiTanggal");
+      if (!inp.value) return;
+      const [y, m, d] = inp.value.split("-").map(Number);
+      const dt = new Date(y, m - 1, d + delta);
+      inp.value = dt.toISOString().slice(0, 10);
+      cekDanLoadMurid();
+    }
+
+    async function initApp() {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById("presensiTanggal").value = today;
+      try {
+        const res = await callGas("getInitData");
+        if (!res || !res.success) throw new Error((res && res.message) || "Gagal memuat init data.");
+        STATE_APP.petaLibur = res.petaLibur || {};
+        fillSelect("presensiKelas", res.kelasList || []);
+        fillSelect("kokuKelas", res.kelasList || []);
+        fillSelect("monKelas", res.kelasList || []);
+        fillSelect("presensiPencatat", res.guruList || []);
+        fillSelect("kokuPencatat", res.guruList || []);
+        fillSelect("kokuGuruWali", res.guruWaliList || [], "-- Pilih Guru Wali --");
+        document.getElementById("statusKoneksi").textContent = "Terhubung";
+        cekDanLoadMurid();
+        muatKokulikuler();
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">Error: ' + (err && err.message ? err.message : String(err)) + "</td></tr>";
+        document.getElementById("statusKoneksi").textContent = "Offline / Error";
+        showModal("Gagal Inisialisasi", err.message, "danger");
       }
     }
 
-    function filterTabelPresensi() {
-      const q = String(document.getElementById("cariMuridPresensi").value || "").trim().toLowerCase();
-      document.querySelectorAll("#tabelMurid tr").forEach(tr => { tr.style.display = (!q || (tr.getAttribute("data-nama") || "").indexOf(q) >= 0) ? "" : "none"; });
-    }
-
-    function setSemuaStatus(status) {
-      document.querySelectorAll("#tabelMurid tr").forEach(tr => { const r = tr.querySelector('.status-radio[value="' + status + '"]'); if (r && !r.disabled) r.checked = true; });
-      updateStatistik();
-    }
-
-    function updateStatistik() {
-      const c = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0, Dispen: 0 };
-      document.querySelectorAll(".status-radio:checked").forEach(r => { if (c[r.value] !== undefined) c[r.value]++; });
-      document.getElementById("statHadir").textContent = c.Hadir;
-      document.getElementById("statSakit").textContent = c.Sakit;
-      document.getElementById("statIzin").textContent = c.Izin;
-      document.getElementById("statAlpa").textContent = c.Alpa;
-      document.getElementById("statDispen").textContent = c.Dispen;
-    }
-
-    async function simpanPresensi() {
-      const guru = document.getElementById("pilihGuru").value;
-      const kelas = document.getElementById("pilihKelas").value;
-      const tanggal = document.getElementById("tanggalPresensi").value || STATE_APP.hariIni;
-      if (!kelas) return tampilkanPesan("Peringatan", "Pilih kelas terlebih dahulu.", "error");
-      const records = [];
-      document.querySelectorAll("#tabelMurid tr").forEach((tr, idx) => { const m = STATE_APP.muridAktifCache[idx]; const ch = tr.querySelector(".status-radio:checked"); if (m && ch) records.push({ nama: m.nama, status: ch.value }); });
-      const res = await window.callGas_("simpanPresensiKelas", { guru: guru, kelas: kelas, tanggal: tanggal, records: records });
-      if (res && res.success) { tampilkanPesan("Berhasil", res.message || "Presensi tersimpan.", "success"); await muatPresensiKelas(); }
-      else tampilkanPesan("Kesalahan", (res && res.message) || "Gagal menyimpan presensi.", "error");
-    }
-
-    async function muatMuridPelanggaran() {
-      const kelas = document.getElementById("langgarKelas").value;
-      const sel = document.getElementById("langgarMurid");
-      sel.innerHTML = '<option value="">-- Pilih Murid --</option>';
-      if (!kelas) return;
-      const res = await window.callGas_("getMuridDanPresensiByKelas", kelas, STATE_APP.hariIni);
-      ((res && res.muridList) || []).filter(m => !isBarisHeaderMurid_(m)).forEach((m, i) => sel.appendChild(new Option((i + 1) + ". " + m.nama, m.nama)));
-    }
-
-    async function muatMuridIndividu() {
-      const kelas = document.getElementById("individuKelas").value;
-      const sel = document.getElementById("individuMurid");
-      sel.innerHTML = '<option value="">-- Pilih Murid --</option>';
-      if (!kelas) return;
-      const res = await window.callGas_("getMuridDanPresensiByKelas", kelas, STATE_APP.hariIni);
-      STATE_APP.muridIndividuCache = ((res && res.muridList) || []).filter(m => !isBarisHeaderMurid_(m));
-      STATE_APP.muridIndividuCache.forEach((m, i) => sel.appendChild(new Option((i + 1) + ". " + m.nama, m.nama)));
-    }
-
-    function renderProfilIndividu() {
-      const nama = document.getElementById("individuMurid").value;
-      const box = document.getElementById("profilDetail");
-      const m = STATE_APP.muridIndividuCache.find(x => x.nama === nama);
-      box.innerHTML = m ? "<strong>" + m.nama + "</strong> &bull; Kelas: " + m.kelas + " &bull; NIS: " + m.nis + " &bull; Agama: " + (m.agama || "Islam") : "Pilih kelas dan murid untuk melihat ringkasan.";
-    }
-
-    async function onGuruWaliKitabChange() {
-      const gw = document.getElementById("kitabPilihGuruWali").value;
-      const selMurid = document.getElementById("kitabPilihMurid");
-      const res = await window.callGas_("getDataGuruWaliMurid", gw);
-      const list = ((res && res.muridList) || []).filter(m => !isBarisHeaderMurid_(m));
-      selMurid.innerHTML = list.length ? '<option value="">-- Pilih Murid --</option>' : '<option value="">-- Tidak ada murid --</option>';
-      list.forEach((m, i) => selMurid.appendChild(new Option((i + 1) + ". " + m.nama + " (" + m.kelas + ")", m.nama)));
-      await muatRiwayatKitabSuci();
-    }
-
-    async function muatRiwayatKitabSuci() {
-      const gw = document.getElementById("kitabPilihGuruWali").value;
-      const nama = document.getElementById("kitabPilihMurid").value;
-      const res = await window.callGas_("getKitabSuciRiwayat", gw, nama);
-      const rows = (res && res.rows) || [];
-      const tbody = document.getElementById("tabelRiwayatKitab");
-      tbody.innerHTML = rows.length ? rows.map(r => "<tr><td>" + r.tanggal + '</td><td class="fw-semibold">' + r.namaMurid + "</td><td>" + r.kitabSuci + "</td><td>" + r.ayat + "</td><td>" + r.kelancaran + "</td><td>" + (r.catatan || "-") + "</td><td>" + (r.guruWali || "-") + "</td></tr>").join("") : '<tr><td colspan="7" class="text-center text-muted py-3">Belum ada riwayat.</td></tr>';
-    }
-
-    async function simpanSetoranKitab() {
-      const payload = { guruWali: document.getElementById("kitabPilihGuruWali").value, namaMurid: document.getElementById("kitabPilihMurid").value, kitabSuci: document.getElementById("kitabJenis").value, ayat: document.getElementById("kitabAyat").value.trim(), kelancaran: document.getElementById("kitabKelancaran").value, catatan: document.getElementById("kitabCatatan").value.trim(), tanggal: STATE_APP.hariIni };
-      if (!payload.namaMurid || !payload.ayat) return tampilkanPesan("Peringatan", "Pilih murid dan isi surat/kitab & ayat.", "error");
-      const res = await window.callGas_("simpanKitabSuci", payload);
-      if (res && res.success) { document.getElementById("kitabAyat").value = ""; document.getElementById("kitabCatatan").value = ""; tampilkanPesan("Berhasil", res.message || "Setoran tersimpan.", "success"); await muatRiwayatKitabSuci(); }
-      else tampilkanPesan("Kesalahan", (res && res.message) || "Gagal menyimpan.", "error");
-    }
-
-    async function muatRekapBulanan() {
-      const kelas = document.getElementById("rekapKelas").value || "VII A";
-      const bulan = Number(document.getElementById("rekapBulan").value || 12);
-      const tahun = Number(document.getElementById("rekapTahun").value || 2026);
-      const res = await window.callGas_("getRekapMatriksBulanan", kelas, bulan, tahun);
-      if (!res || !res.success) return tampilkanPesan("Kesalahan", (res && res.message) || "Gagal memuat rekap.", "error");
-      const jumlahHari = res.jumlahHari || 31;
-      const rows = (res.rows || []).filter(m => !isBarisHeaderMurid_(m));
-      STATE_APP.rekapTerakhir = { kelas: kelas, bulan: bulan, tahun: tahun, jumlahHari: jumlahHari, rows: rows };
-      const namaBulan = document.getElementById("rekapBulan").selectedOptions[0] ? document.getElementById("rekapBulan").selectedOptions[0].textContent : bulan;
-      document.getElementById("judulNominatif").textContent = "DAFTAR NOMINATIF — KELAS " + kelas + " (" + namaBulan + " " + tahun + ")";
-      document.getElementById("rekapThead").innerHTML = "<tr><th>No</th><th>NIS</th><th>Nama</th><th>Agama</th>" + Array.from({ length: jumlahHari }, (_, i) => "<th>" + (i + 1) + "</th>").join("") + "<th>H</th><th>S</th><th>I</th><th>A</th><th>D</th></tr>";
-      document.getElementById("rekapTbody").innerHTML = rows.map((m, idx) => {
-        const harian = m.harian || {}, rk = m.rekap || {};
-        const cells = Array.from({ length: jumlahHari }, (_, i) => { const st = harian[i + 1] || ""; const kode = st ? st[0].toUpperCase() : ""; return '<td class="text-center ' + (kode ? "st-" + kode : "") + '">' + kode + "</td>"; }).join("");
-        return '<tr><td>' + (idx + 1) + "</td><td>" + (m.nis || "-") + '</td><td class="fw-semibold">' + m.nama + "</td><td>" + (m.agama || "Islam") + "</td>" + cells + '<td class="text-center fw-bold">' + (rk.Hadir || 0) + '</td><td class="text-center">' + (rk.Sakit || 0) + '</td><td class="text-center">' + (rk.Izin || 0) + '</td><td class="text-center text-danger fw-bold">' + (rk.Alpa || 0) + '</td><td class="text-center">' + (rk.Dispen || 0) + "</td></tr>";
-      }).join("");
-    }
-
-    function exportRekapCsv() {
-      const data = STATE_APP.rekapTerakhir;
-      if (!data || !data.rows.length) return tampilkanPesan("Info", "Tampilkan nominatif terlebih dahulu.", "info");
-      const header = ["No", "NIS", "Nama", "Agama"].concat(Array.from({ length: data.jumlahHari }, (_, i) => String(i + 1)), ["H", "S", "I", "A", "D"]);
-      const lines = [header.join(",")];
-      data.rows.forEach((m, idx) => {
-        const h = m.harian || {}, rk = m.rekap || {};
-        lines.push([idx + 1, '"' + String(m.nis || "").replace(/"/g, '""') + '"', '"' + String(m.nama || "").replace(/"/g, '""') + '"', '"' + String(m.agama || "").replace(/"/g, '""') + '"'].concat(Array.from({ length: data.jumlahHari }, (_, i) => (h[i + 1] ? h[i + 1][0].toUpperCase() : "")), [rk.Hadir || 0, rk.Sakit || 0, rk.Izin || 0, rk.Alpa || 0, rk.Dispen || 0]).join(","));
+    function fillSelect(id, items, placeholder = "") {
+      const sel = document.getElementById(id);
+      sel.innerHTML = "";
+      if (placeholder) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = placeholder;
+        sel.appendChild(opt);
+      }
+      items.forEach(v => {
+        const opt = document.createElement("option");
+        opt.value = v;
+        opt.textContent = v;
+        sel.appendChild(opt);
       });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
-      a.download = "Rekap_" + data.kelas.replace(/\s+/g, "_") + "_" + data.tahun + "-" + String(data.bulan).padStart(2, "0") + ".csv";
-      a.click();
     }
 
-    function bukaModalAdmin() { tampilkanPesan("Menu Admin", "Gunakan PIN pengelola untuk membuka kunci tanggal atau mode edit presensi.", "info"); }
+    function keputusanLibur(tetapIsi) {
+      const banner = document.getElementById("bannerLibur");
+      banner.classList.add("d-none");
+      if (tetapIsi) {
+        banner.dataset.bypass = kunciTanggalPresensiHariIni();
+        cekDanLoadMurid();
+      } else {
+        banner.dataset.bypass = "";
+        document.getElementById("tbodyPresensi").innerHTML = "";
+      }
+    }
 
-    document.addEventListener("DOMContentLoaded", initAplikasi);
+    async function cekDanLoadMurid() {
+      const kelas = document.getElementById("presensiKelas").value;
+      const tgl = document.getElementById("presensiTanggal").value;
+      if (!kelas || !tgl) return;
+
+      const [y, m, d] = tgl.split("-").map(Number);
+      const isMinggu = new Date(y, m - 1, d).getDay() === 0;
+      const infoLibur = STATE_APP.petaLibur && STATE_APP.petaLibur[tgl];
+      const banner = document.getElementById("bannerLibur");
+      if ((isMinggu || infoLibur) && !STATE_APP.modeEdit && banner.dataset.bypass !== tgl) {
+        const ket = infoLibur ? `${infoLibur.kategori}: ${infoLibur.keterangan}` : "Hari Minggu";
+        document.getElementById("teksPesanLibur").textContent = `${tgl} (${ket}).`;
+        banner.classList.remove("d-none");
+        return;
+      }
+
+      try {
+        const [muridRes, statusRes] = await Promise.all([
+          callGas("getDaftarMuridKelas", kelas),
+          callGas("cekStatusPresensi", kelas, tgl)
+        ]);
+        const murid = (muridRes && muridRes.murid) || [];
+        const records = (statusRes && statusRes.records) || {};
+        STATE_APP.muridPresensi = murid;
+
+        const tbody = document.getElementById("tbodyPresensi");
+        tbody.innerHTML = murid.map((m, i) => {
+          const rec = records[m.nis] || { status: "H", keterangan: "" };
+          return `
+            <tr data-nis="${m.nis}" data-nama="${m.nama}">
+              <td>${i + 1}</td>
+              <td>${m.nis}</td>
+              <td>${m.nama}</td>
+              <td>
+                <select class="form-select form-select-sm st-select">
+                  ${["H","S","I","A"].map(st => `<option value="${st}" ${rec.status === st ? "selected" : ""}>${st}</option>`).join("")}
+                </select>
+              </td>
+              <td><input type="text" class="form-control form-control-sm ket-input" value="${rec.keterangan || ""}" /></td>
+            </tr>`;
+        }).join("");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function simpanPresensiForm() {
+      const kelas = document.getElementById("presensiKelas").value;
+      const tanggal = document.getElementById("presensiTanggal").value;
+      const pencatat = document.getElementById("presensiPencatat").value;
+      const items = Array.from(document.querySelectorAll("#tbodyPresensi tr")).map(tr => ({
+        nis: tr.dataset.nis,
+        nama: tr.dataset.nama,
+        status: tr.querySelector(".st-select").value,
+        keterangan: tr.querySelector(".ket-input").value
+      }));
+      try {
+        const res = await callGas("simpanPresensi", { kelas, tanggal, pencatat, items });
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function muatKokulikuler() {
+      const kelas = document.getElementById("kokuKelas").value;
+      if (!kelas) return;
+      try {
+        const res = await callGas("getDataSubMenuKokulikuler", kelas, "literasi");
+        renderKokulikulerTable((res && res.murid) || []);
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function muatSiswaKitabSuci() {
+      const guruWali = document.getElementById("kokuGuruWali").value;
+      const kelas = document.getElementById("kokuKelas").value;
+      if (!guruWali) return;
+      try {
+        const res = await callGas("getSiswaByGuruWali", guruWali, kelas);
+        renderKokulikulerTable((res && res.murid) || []);
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    function renderKokulikulerTable(murid) {
+      STATE_APP.muridKokulikulerCache = murid.map(m => ({
+        nis: m.nis, nama: m.nama, literasi: 80, numerasi: 80, keaktifan: 80, keaktifanAktif: false, catatan: ""
+      }));
+      const tbody = document.getElementById("tbodyKokulikuler");
+      tbody.innerHTML = STATE_APP.muridKokulikulerCache.map((m, idx) => `
+        <tr>
+          <td>${m.nis}</td>
+          <td>${m.nama}</td>
+          <td><input type="number" class="form-control form-control-sm" value="${m.literasi}" onchange="STATE_APP.muridKokulikulerCache[${idx}].literasi=this.value" /></td>
+          <td><input type="number" class="form-control form-control-sm" value="${m.numerasi}" onchange="STATE_APP.muridKokulikulerCache[${idx}].numerasi=this.value" /></td>
+          <td class="text-center"><input type="checkbox" class="form-check-input" onchange="STATE_APP.muridKokulikulerCache[${idx}].keaktifanAktif=this.checked" /></td>
+          <td><input type="text" class="form-control form-control-sm" onchange="STATE_APP.muridKokulikulerCache[${idx}].catatan=this.value" /></td>
+        </tr>`).join("");
+    }
+
+    async function simpanSubLit() {
+      const kelas = document.getElementById("kokuKelas").value;
+      const pencatat = document.getElementById("kokuPencatat").value;
+      if (!kelas || !pencatat) {
+        showModal("Peringatan", "Pilih kelas dan guru pendamping terlebih dahulu.", "warning");
+        return;
+      }
+      try {
+        const res = await callGas("simpanPenilaianLiterasiNumerasi", {
+          kelas, pencatat, muridData: STATE_APP.muridKokulikulerCache
+        });
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function simpanSubIbadahForm() {
+      const kelas = document.getElementById("kokuKelas").value;
+      const pencatat = document.getElementById("kokuPencatat").value;
+      const tanggal = document.getElementById("presensiTanggal").value;
+      const items = STATE_APP.muridKokulikulerCache.map(m => ({
+        nis: m.nis, nama: m.nama, status: "H", keterangan: m.catatan || ""
+      }));
+      try {
+        const res = await callGas("simpanSubIbadah", { tanggal, kelas, pencatat, items });
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function kirimSetoranQuranForm() {
+      const guruWali = document.getElementById("kokuGuruWali").value;
+      const kelas = document.getElementById("kokuKelas").value;
+      const first = STATE_APP.muridKokulikulerCache[0];
+      if (!first) return;
+      try {
+        const res = await callGas("kirimSetoranQuran", {
+          guruWali, kelas, nis: first.nis, nama: first.nama, surah: "Al-Fatihah", ayat: "1-7", status: "Lancar", catatan: first.catatan
+        });
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function kirimBacaanAlkitabForm() {
+      const guruWali = document.getElementById("kokuGuruWali").value;
+      const kelas = document.getElementById("kokuKelas").value;
+      const first = STATE_APP.muridKokulikulerCache[0];
+      if (!first) return;
+      try {
+        const res = await callGas("kirimBacaanAlkitab", {
+          guruWali, kelas, nis: first.nis, nama: first.nama, kitab: "Mazmur", pasalAyat: "23:1-6", status: "Baik", catatan: first.catatan
+        });
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function muatMonitoringIndividuUI() {
+      const kelas = document.getElementById("monKelas").value;
+      const nis = document.getElementById("monNis").value.trim();
+      try {
+        const res = await callGas("muatMonitoringIndividu", nis, kelas);
+        if (!res || !res.success) {
+          showModal("Gagal", (res && res.message) || "Gagal memuat profil murid.", "danger");
+          return;
+        }
+        const p = res.profil;
+        document.getElementById("hasilMonitoring").innerHTML =
+          `<strong>${p.nama}</strong> (${p.nis} — ${p.kelas})<br>Hadir: ${p.hadir} | Sakit: ${p.sakit} | Izin: ${p.izin} | Alpha: ${p.alpha}`;
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    async function cekKelasBelum() {
+      const tgl = document.getElementById("presensiTanggal").value;
+      try {
+        const res = await callGas("getKelasBelumPresensi", tgl);
+        document.getElementById("outputAdmin").textContent = JSON.stringify(res, null, 2);
+      } catch (err) {
+        document.getElementById("outputAdmin").textContent = err.message;
+      }
+    }
+
+    async function muatRekapQuran() {
+      const kelas = document.getElementById("kokuKelas").value;
+      try {
+        const res = await callGas("getRekapHapalanQuran", kelas);
+        document.getElementById("outputAdmin").textContent = JSON.stringify(res, null, 2);
+      } catch (err) {
+        document.getElementById("outputAdmin").textContent = err.message;
+      }
+    }
+
+    async function kunciSheetAdmin() {
+      try {
+        const res = await callGas("kunciSemuaSheetDatabase");
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+      } catch (err) {
+        showModal("Gagal", err.message, "danger");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
   </script>
 </body>
 </html>
