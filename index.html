@@ -811,7 +811,7 @@
         <div id="subKokuLit" class="d-none">
           <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
             <span class="small text-muted">
-              Guru cukup menginput <strong>3 nilai final</strong> Literasi &amp; Numerasi (0–100) serta centang <strong>Keaktifan Murid</strong>; <strong>Jumlah</strong>, <strong>Rata-rata</strong>, dan <strong>Predikat</strong> dihitung otomatis.
+              Isi <strong>3 nilai</strong> (0–100). Jika <strong>Keaktifan</strong> pada suatu penilaian diaktifkan, isi <strong>nilai tambah</strong>-nya (nilai akhir maksimal 100). Jumlah, Rata-rata, dan Predikat dihitung otomatis.
             </span>
             <div class="d-flex gap-2">
               <button class="btn btn-outline-success btn-sm fw-bold rounded-pill px-3" type="button" onclick="downloadLitNumCSV()">📥 CSV</button>
@@ -825,7 +825,6 @@
                 <tr>
                   <th>No</th>
                   <th class="text-start">Nama Murid</th>
-                  <th>Keaktifan Murid</th>
                   <th>Penilaian 1</th>
                   <th>Penilaian 2</th>
                   <th>Penilaian 3</th>
@@ -2651,10 +2650,28 @@
       return num >= 85 ? "Mahir" : num >= 70 ? "Cakap" : num >= 50 ? "Dasar" : "Perlu Pendampingan";
     }
 
+    function nilaiAkhirLitNum(m, i) {
+      const n = m["n" + i];
+      if (n === "" || n === null || n === undefined || isNaN(Number(n))) return "";
+      const tambah = m["a" + i] ? Math.max(0, Number(m["t" + i]) || 0) : 0;
+      return Math.min(100, Number(n) + tambah);
+    }
+
+    function selPenilaian(m, idx, i) {
+      const on = Boolean(m["a" + i]);
+      const isi = v => v === undefined || v === null ? "" : v;
+      return `<td style="min-width:120px;" class="text-center">
+        <input type="number" min="0" max="100" class="form-control form-control-sm text-center mb-1" value="${isi(m["n" + i])}" placeholder="0-100" oninput="ubahNilaiLitNum(${idx}, 'n${i}', this.value)">
+        <label class="aktif-box-toggle ${on ? "aktif" : ""}">
+          <input type="checkbox" ${on ? "checked" : ""} onchange="ubahKeaktifanMurid(${idx}, ${i}, this.checked)">
+          <span>${on ? "✓ Aktif" : "Tidak Aktif"}</span>
+        </label>
+        ${on ? `<input type="number" min="0" max="100" class="form-control form-control-sm text-center mt-1 border-success" value="${isi(m["t" + i])}" placeholder="+ Nilai tambah" oninput="ubahNilaiLitNum(${idx}, 't${i}', this.value)">` : ""}
+      </td>`;
+    }
+
     function hitungRingkasanNilaiMurid(m) {
-      const scores = [m.n1, m.n2, m.n3]
-        .filter(v => v !== "" && v !== null && !isNaN(Number(v)))
-        .map(Number);
+      const scores = [1, 2, 3].map(i => nilaiAkhirLitNum(m, i)).filter(v => v !== "");
 
       const jml = scores.length ? Number(scores.reduce((a, b) => a + b, 0).toFixed(2)) : "-";
       const rata = scores.length ? Number((jml / scores.length).toFixed(2)) : "-";
@@ -2667,27 +2684,18 @@
       const tbody = document.getElementById("tbodySubLit");
       const list = STATE_APP.muridKokulikulerCache || [];
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">Tidak ada murid di kelas ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Tidak ada murid di kelas ini.</td></tr>';
         return;
       }
 
       tbody.innerHTML = list.map((m, idx) => {
         const ring = hitungRingkasanNilaiMurid(m);
-        const isAktif = Boolean(m.aktif);
 
         return `
           <tr>
             <td class="text-center">${m.no}</td>
             <td class="fw-bold">${m.nama}</td>
-            <td class="text-center">
-              <label class="aktif-box-toggle ${isAktif ? "aktif" : ""}">
-                <input type="checkbox" ${isAktif ? "checked" : ""} onchange="ubahKeaktifanMurid(${idx}, this.checked)">
-                <span>${isAktif ? "✓ Aktif" : "Tidak Aktif"}</span>
-              </label>
-            </td>
-            <td style="min-width:86px;"><input type="number" min="0" max="100" class="form-control form-control-sm text-center" value="${m.n1}" placeholder="0-100" oninput="ubahNilaiLitNum(${idx}, 'n1', this.value)"></td>
-            <td style="min-width:86px;"><input type="number" min="0" max="100" class="form-control form-control-sm text-center" value="${m.n2}" placeholder="0-100" oninput="ubahNilaiLitNum(${idx}, 'n2', this.value)"></td>
-            <td style="min-width:86px;"><input type="number" min="0" max="100" class="form-control form-control-sm text-center" value="${m.n3}" placeholder="0-100" oninput="ubahNilaiLitNum(${idx}, 'n3', this.value)"></td>
+            ${[1, 2, 3].map(i => selPenilaian(m, idx, i)).join("")}
             <td class="text-center fw-bold text-dark bg-light" id="cellJml_${idx}">${ring.jml}</td>
             <td class="text-center fw-bold text-primary bg-primary bg-opacity-10" id="cellRata_${idx}">${ring.rata}</td>
             <td class="text-center fw-bold text-success" id="cellPred_${idx}">${ring.predikat}</td>
@@ -2696,10 +2704,11 @@
       }).join("");
     }
 
-    function ubahKeaktifanMurid(idx, checked) {
+    function ubahKeaktifanMurid(idx, i, checked) {
       const m = STATE_APP.muridKokulikulerCache[idx];
       if (!m) return;
-      m.aktif = checked;
+      m["a" + i] = checked;
+      if (!checked) m["t" + i] = "";
       renderSubLit();
     }
 
@@ -2737,10 +2746,10 @@
     function downloadLitNumCSV() {
       const list = STATE_APP.muridKokulikulerCache || [];
       if (!list.length) return;
-      const rows = [["No", "Nama Murid", "Keaktifan", "Penilaian 1", "Penilaian 2", "Penilaian 3", "Jumlah", "Rata-rata", "Predikat"]];
+      const rows = [["No", "Nama Murid", "Penilaian 1", "Aktif 1", "Tambah 1", "Penilaian 2", "Aktif 2", "Tambah 2", "Penilaian 3", "Aktif 3", "Tambah 3", "Jumlah", "Rata-rata", "Predikat"]];
       list.forEach(m => {
         const ring = hitungRingkasanNilaiMurid(m);
-        rows.push([m.no, m.nama, m.aktif ? "Aktif" : "Tidak Aktif", m.n1, m.n2, m.n3, ring.jml, ring.rata, ring.predikat]);
+        rows.push([m.no, m.nama, ...[1, 2, 3].flatMap(i => [m["n" + i], m["a" + i] ? "Aktif" : "Tidak Aktif", m["a" + i] ? m["t" + i] : ""]), ring.jml, ring.rata, ring.predikat]);
       });
       unduhCsvDariArray(rows, `literasi_numerasi_${document.getElementById("kokuKelas").value}.csv`);
     }
