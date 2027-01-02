@@ -527,13 +527,13 @@
         <div class="row g-3">
           <div class="col-12 col-md-4">
             <label class="form-label fw-bold text-secondary small mb-1">1. Pilih Kelas:</label>
-            <select id="individuKelas" class="form-select form-select-sm rounded-3 py-2 border-primary-subtle" onchange="muatMuridIndividu()">
+            <select id="individuKelas" class="form-select form-select-sm rounded-3 py-2 border-primary-subtle" onchange="muatMuridIndividu(); isiBiodata({})">
               <option value="">-- Pilih Kelas --</option>
             </select>
           </div>
           <div class="col-12 col-md-5">
             <label class="form-label fw-bold text-secondary small mb-1">2. Nama Murid:</label>
-            <select id="individuMurid" class="form-select form-select-sm rounded-3 py-2 border-primary-subtle" onchange="muatMonitoringIndividu()">
+            <select id="individuMurid" class="form-select form-select-sm rounded-3 py-2 border-primary-subtle" onchange="muatMonitoringIndividu(); muatBiodataMurid()">
               <option value="">-- Pilih Kelas Terlebih Dahulu --</option>
             </select>
           </div>
@@ -541,6 +541,30 @@
             <label class="form-label fw-bold text-secondary small mb-1">NIS / Agama:</label>
             <div class="form-control form-control-sm bg-light fw-bold text-center py-2 rounded-3" id="individuInfoSingkat">-</div>
           </div>
+        </div>
+      </div>
+
+      <div class="card custom-card mb-3 p-3">
+        <div class="fw-bold mb-2">🏠 Alamat &amp; Orang Tua Murid</div>
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label fw-bold text-secondary small mb-1" for="bioAlamat">Alamat:</label>
+            <input type="text" id="bioAlamat" class="form-control form-control-sm rounded-3" placeholder="Belum diisi">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold text-secondary small mb-1" for="bioAyah">Nama Ayah:</label>
+            <input type="text" id="bioAyah" class="form-control form-control-sm rounded-3" placeholder="Belum diisi">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold text-secondary small mb-1" for="bioIbu">Nama Ibu:</label>
+            <input type="text" id="bioIbu" class="form-control form-control-sm rounded-3" placeholder="Belum diisi">
+          </div>
+        </div>
+        <div class="text-end mt-2 no-print">
+          <button type="button" class="btn btn-primary btn-sm fw-bold rounded-pill px-3" onclick="simpanBiodata()">💾 Simpan Biodata (Admin)</button>
+          <button type="button" class="btn btn-outline-success btn-sm fw-bold rounded-pill px-3" onclick="unduhFormBiodata()">📥 Unduh Form Excel</button>
+          <button type="button" class="btn btn-success btn-sm fw-bold rounded-pill px-3" onclick="document.getElementById('fileBiodata').click()">📤 Upload Form</button>
+          <input type="file" id="fileBiodata" accept=".xlsx,.xls" class="d-none" onchange="uploadFormBiodata(this)">
         </div>
       </div>
 
@@ -2108,6 +2132,89 @@
     /* ============================================================================
      * TAB 3: PROFIL MURID
      * ============================================================================ */
+    function isiBiodata(d) {
+      document.getElementById("bioAlamat").value = d.alamat || "";
+      document.getElementById("bioAyah").value = d.ayah || "";
+      document.getElementById("bioIbu").value = d.ibu || "";
+    }
+
+    function muatBiodataMurid() {
+      const kelas = document.getElementById("individuKelas").value;
+      const nama = document.getElementById("individuMurid").value;
+      isiBiodata({});
+      if (!kelas || !nama) return;
+      google.script.run
+        .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+        .withSuccessHandler(res => {
+          if (nama !== document.getElementById("individuMurid").value) return;
+          if (res.success) isiBiodata(res); else showModal("Gagal", res.message, "danger");
+        })
+        .getBiodataMurid(kelas, nama);
+    }
+
+    function simpanBiodata() {
+      const data = {
+        kelas: document.getElementById("individuKelas").value,
+        nama: document.getElementById("individuMurid").value,
+        alamat: document.getElementById("bioAlamat").value,
+        ayah: document.getElementById("bioAyah").value,
+        ibu: document.getElementById("bioIbu").value
+      };
+      if (!data.kelas || !data.nama) return showModal("Gagal", "Pilih kelas dan murid terlebih dahulu.", "danger");
+      mintaOtorisasiPassword("Simpan Biodata", "Masukkan password admin:", pwd => {
+        google.script.run
+          .withFailureHandler(err => showModal("Gagal", err.message, "danger"))
+          .withSuccessHandler(res => showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger"))
+          .simpanBiodataMurid(Object.assign({ passwordOtorisasi: pwd }, data));
+      });
+    }
+
+    function panggilAdmin(judul, aksi) {
+      mintaOtorisasiPassword(judul, "Masukkan password admin:", pwd => {
+        aksi(google.script.run.withFailureHandler(err => showModal("Gagal", err.message, "danger")), pwd);
+      });
+    }
+
+    function unduhFormBiodata() {
+      panggilAdmin("Unduh Form Biodata", (run, pwd) => run.withSuccessHandler(res => {
+        if (!res.success) return showModal("Gagal", res.message, "danger");
+        const ws = XLSX.utils.aoa_to_sheet([["NIS", "Nama Murid", "Kelas", "Alamat", "Nama Ayah", "Nama Ibu"], ...res.rows]);
+        ws["!cols"] = [24, 36, 9, 50, 26, 26].map(wch => ({ wch }));
+        const petunjuk = XLSX.utils.aoa_to_sheet([
+          ["PETUNJUK PENGISIAN"],
+          ["1. Isi hanya kolom Alamat, Nama Ayah, dan Nama Ibu pada sheet Biodata."],
+          ["2. Jangan mengubah NIS, Nama Murid, Kelas, atau judul kolom."],
+          ["3. Sel yang dikosongkan tidak menghapus data lama."],
+          ["4. Simpan sebagai .xlsx, lalu klik Upload Form."],
+          ["Contoh: Dk. Krajan RT 01/RW 02, Desa Blimbing, Gatak | Nama Ayah | Nama Ibu"]
+        ]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Biodata");
+        XLSX.utils.book_append_sheet(wb, petunjuk, "Petunjuk");
+        XLSX.writeFile(wb, "Form_Biodata_Murid.xlsx");
+      }).getTemplateBiodata(pwd));
+    }
+
+    async function uploadFormBiodata(input) {
+      const file = input.files[0];
+      input.value = "";
+      if (!file) return;
+      let rows;
+      try {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const data = XLSX.utils.sheet_to_json(wb.Sheets["Biodata"] || wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false });
+        rows = data.map(r => ({ nama: r["Nama Murid"], kelas: r["Kelas"], alamat: r["Alamat"], ayah: r["Nama Ayah"], ibu: r["Nama Ibu"] }))
+          .filter(r => r.nama && r.kelas && (r.alamat || r.ayah || r.ibu));
+      } catch (e) {
+        return showModal("Gagal", "File tidak bisa dibaca. Gunakan form yang diunduh dari aplikasi.", "danger");
+      }
+      if (!rows.length) return showModal("Gagal", "Tidak ada data yang terisi di form.", "danger");
+      panggilAdmin("Upload " + rows.length + " Biodata", (run, pwd) => run.withSuccessHandler(res => {
+        showModal(res.success ? "Berhasil" : "Gagal", res.message, res.success ? "success" : "danger");
+        if (res.success) muatBiodataMurid();
+      }).uploadBiodata({ passwordOtorisasi: pwd, rows }));
+    }
+
     function cetakProfilMuridA4() {
       const kelas = document.getElementById('individuKelas').value;
       const murid = document.getElementById('individuMurid').value;
