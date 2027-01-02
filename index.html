@@ -825,8 +825,11 @@
                 <tr>
                   <th>No</th>
                   <th class="text-start">Nama Murid</th>
+                  <th>Keaktifan 1</th>
                   <th>Penilaian 1</th>
+                  <th>Keaktifan 2</th>
                   <th>Penilaian 2</th>
+                  <th>Keaktifan 3</th>
                   <th>Penilaian 3</th>
                   <th>Jumlah</th>
                   <th>Rata-rata</th>
@@ -2657,16 +2660,32 @@
       return Math.min(100, Number(n) + tambah);
     }
 
+    // Nilai + nilai tambah tidak boleh lebih dari 100
+    function batasiLitNum(idx, field, val) {
+      if (val === "") return "";
+      const m = STATE_APP.muridKokulikulerCache[idx];
+      const maks = field[0] === "t" ? Math.max(0, 100 - (Number(m["n" + field[1]]) || 0)) : 100;
+      return String(Math.min(maks, Math.max(0, Number(val) || 0)));
+    }
+
+    function teksTotalLitNum(m, i) {
+      const total = nilaiAkhirLitNum(m, i);
+      return total === "" ? "" : "Total: " + total;
+    }
+
     function selPenilaian(m, idx, i) {
       const on = Boolean(m["a" + i]);
       const isi = v => v === undefined || v === null ? "" : v;
       return `<td style="min-width:120px;" class="text-center">
-        <input type="number" min="0" max="100" class="form-control form-control-sm text-center mb-1" value="${isi(m["n" + i])}" placeholder="0-100" oninput="ubahNilaiLitNum(${idx}, 'n${i}', this.value)">
         <label class="aktif-box-toggle ${on ? "aktif" : ""}">
           <input type="checkbox" ${on ? "checked" : ""} onchange="ubahKeaktifanMurid(${idx}, ${i}, this.checked)">
           <span>${on ? "✓ Aktif" : "Tidak Aktif"}</span>
         </label>
-        ${on ? `<input type="number" min="0" max="100" class="form-control form-control-sm text-center mt-1 border-success" value="${isi(m["t" + i])}" placeholder="+ Nilai tambah" oninput="ubahNilaiLitNum(${idx}, 't${i}', this.value)">` : ""}
+      </td>
+      <td style="min-width:86px;">
+        <input type="number" min="0" max="100" class="form-control form-control-sm text-center" value="${isi(m["n" + i])}" placeholder="0-100" oninput="this.value = batasiLitNum(${idx}, 'n${i}', this.value); ubahNilaiLitNum(${idx}, 'n${i}', this.value)">
+        ${on ? `<input type="number" min="0" max="100" id="tambah_${idx}_${i}" class="form-control form-control-sm text-center mt-1 border-success" value="${isi(m["t" + i])}" placeholder="+ Nilai tambah" oninput="this.value = batasiLitNum(${idx}, 't${i}', this.value); ubahNilaiLitNum(${idx}, 't${i}', this.value)">
+        <small class="text-success fw-bold" id="total_${idx}_${i}">${teksTotalLitNum(m, i)}</small>` : ""}
       </td>`;
     }
 
@@ -2684,7 +2703,7 @@
       const tbody = document.getElementById("tbodySubLit");
       const list = STATE_APP.muridKokulikulerCache || [];
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Tidak ada murid di kelas ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="text-center text-muted py-4">Tidak ada murid di kelas ini.</td></tr>';
         return;
       }
 
@@ -2716,6 +2735,14 @@
       const m = STATE_APP.muridKokulikulerCache[idx];
       if (!m) return;
       m[field] = val;
+      const i = field[1];
+      if (field[0] === "n" && m["t" + i] !== "" && m["t" + i] !== undefined) {
+        m["t" + i] = batasiLitNum(idx, "t" + i, m["t" + i]);
+        const elT = document.getElementById(`tambah_${idx}_${i}`);
+        if (elT) elT.value = m["t" + i];
+      }
+      const elTot = document.getElementById(`total_${idx}_${i}`);
+      if (elTot) elTot.textContent = teksTotalLitNum(m, i);
       const ring = hitungRingkasanNilaiMurid(m);
       const elJml = document.getElementById("cellJml_" + idx);
       const elRata = document.getElementById("cellRata_" + idx);
