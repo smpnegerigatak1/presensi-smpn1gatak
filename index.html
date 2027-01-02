@@ -682,7 +682,7 @@
         <ul class="nav nav-pills mb-3 gap-2" id="navSubMenuKokulikuler">
           <li class="nav-item">
             <button class="nav-link active fw-bold btn-sm rounded-pill px-3" id="tabBtnKokuIbadah" type="button" onclick="pilihSubMenuKokulikuler('ibadah')">
-              🕌 Presensi Ibadah
+              🕌 Sholat Dhuhur
             </button>
           </li>
           <li class="nav-item">
@@ -731,7 +731,7 @@
             </table>
           </div>
           <div class="mt-3">
-            <button class="btn btn-primary w-100 py-2 fw-bold rounded-pill shadow-sm" type="button" onclick="simpanSubIbadah()">💾 Simpan Presensi Ibadah</button>
+            <button class="btn btn-primary w-100 py-2 fw-bold rounded-pill shadow-sm" type="button" onclick="simpanSubIbadah()">💾 Simpan Presensi Sholat Dhuhur</button>
           </div>
         </div>
 
@@ -778,12 +778,33 @@
         <div id="subKokuHafalan" class="d-none">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
             <div>
-              <h6 class="fw-bold text-dark m-0">📚 Rekap Hafalan Al-Qur'an Per Siswa &amp; Per Kelas</h6>
+              <h6 class="fw-bold text-dark m-0">📚 Rekap Hafalan Al-Qur'an Per Jenjang (Paralel)</h6>
               <small class="text-muted">Memuat surah, ayat awal–akhir, status kelancaran, serta catatan pengulangan.</small>
             </div>
             <div class="d-flex gap-2">
+              <select id="jenjangHafalan" class="form-select form-select-sm w-auto" onchange="muatRekapHafalan()">
+                <option value="7">Kelas 7</option>
+                <option value="8">Kelas 8</option>
+                <option value="9">Kelas 9</option>
+              </select>
               <button type="button" class="btn btn-primary btn-sm fw-bold rounded-pill px-3" onclick="muatRekapHafalan()">🔄 Muat Rekap</button>
               <button type="button" class="btn btn-outline-success btn-sm fw-bold rounded-pill px-3" onclick="downloadRekapHafalanCSV()">📥 CSV</button>
+            </div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="fw-bold small mb-1">🏆 Peringkat Kelas (penyetor terbanyak)</div>
+              <table class="table table-sm table-bordered small mb-0">
+                <thead class="table-success"><tr><th>No</th><th>Kelas</th><th>Siswa Penyetor</th><th>Jumlah Setoran</th></tr></thead>
+                <tbody id="tbodyPeringkatKelas"></tbody>
+              </table>
+            </div>
+            <div class="col-md-6" style="max-height: 360px; overflow-y: auto;">
+              <div class="fw-bold small mb-1">⭐ Peringkat Siswa (setoran terbanyak)</div>
+              <table class="table table-sm table-bordered small mb-0">
+                <thead class="table-success"><tr><th>No</th><th>Nama Murid</th><th>Kelas</th><th>Jumlah Setoran</th></tr></thead>
+                <tbody id="tbodyPeringkatSiswa"></tbody>
+              </table>
             </div>
           </div>
           <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
@@ -2188,8 +2209,8 @@
         document.getElementById("subKoku" + cap).classList.toggle("d-none", t !== tab);
         document.getElementById("tabBtnKoku" + cap).classList.toggle("active", t === tab);
       });
-      ["kokuKelas", "kokuPencatat"].forEach(id => document.getElementById(id).closest('[class*="col-"]').classList.toggle("d-none", tab === "kitab"));
-      document.querySelector('[onclick="muatDataKokulikuler()"]').parentElement.classList.toggle("d-none", tab === "kitab");
+      ["kokuKelas", "kokuPencatat"].forEach(id => document.getElementById(id).closest('[class*="col-"]').classList.toggle("d-none", tab === "kitab" || tab === "hafalan"));
+      document.querySelector('[onclick="muatDataKokulikuler()"]').parentElement.classList.toggle("d-none", tab === "kitab" || tab === "hafalan");
 
       if (tab === "kitab") {
         muatDaftarGuruWali();
@@ -2598,8 +2619,9 @@
 
     /* --- SUB-MENU 3: REKAP HAFALAN --- */
     function muatRekapHafalan() {
-      const kelas = document.getElementById("kokuKelas").value;
+      const jenjang = document.getElementById("jenjangHafalan").value;
       const tbody = document.getElementById("tbodyRekapHafalan");
+      renderPeringkatHafalan([], jenjang);
       tbody.innerHTML = '<tr><td colspan="8" class="text-center text-primary py-3">Memuat rekap hafalan...</td></tr>';
 
       google.script.run
@@ -2609,6 +2631,8 @@
         .withSuccessHandler(res => {
           const rows = (res && res.rekap) || [];
           STATE_APP.rekapHafalanCache = rows;
+          if (jenjang !== document.getElementById("jenjangHafalan").value) return;
+          renderPeringkatHafalan(rows, jenjang);
           if (!rows.length) {
             tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Belum ada data rekap hafalan Al-Qur\'an.</td></tr>';
             return;
@@ -2629,7 +2653,34 @@
             `;
           }).join("");
         })
-        .getRekapHapalanQuran(kelas);
+        .getRekapHapalanQuran(jenjang);
+    }
+
+    function renderPeringkatHafalan(rows, jenjang) {
+      const awalan = { "7": "VII ", "8": "VIII ", "9": "IX " }[jenjang];
+      const kelas = {}, siswa = {};
+      "ABCDEFGHI".split("").forEach(x => { kelas[awalan + x] = { nama: awalan + x, penyetor: new Set(), setoran: 0 }; });
+      rows.forEach(r => {
+        const k = kelas[r.kelas] || (kelas[r.kelas] = { nama: r.kelas, penyetor: new Set(), setoran: 0 });
+        k.penyetor.add(r.nama);
+        k.setoran++;
+        const id = r.kelas + "|" + r.nama;
+        (siswa[id] || (siswa[id] = { nama: r.nama, kelas: r.kelas, setoran: 0 })).setoran++;
+      });
+      const isi = (id, data) => {
+        const tbody = document.getElementById(id);
+        tbody.innerHTML = "";
+        data.forEach((kolom, i) => {
+          const tr = tbody.insertRow();
+          [i + 1, ...kolom].forEach(v => { tr.insertCell().textContent = v; });
+        });
+      };
+      isi("tbodyPeringkatKelas", Object.values(kelas)
+        .sort((a, b) => b.penyetor.size - a.penyetor.size || b.setoran - a.setoran || a.nama.localeCompare(b.nama))
+        .map(k => [k.nama, k.penyetor.size, k.setoran]));
+      isi("tbodyPeringkatSiswa", Object.values(siswa)
+        .sort((a, b) => b.setoran - a.setoran || a.nama.localeCompare(b.nama))
+        .map(s => [s.nama, s.kelas, s.setoran]));
     }
 
     function downloadRekapHafalanCSV() {
@@ -2637,7 +2688,7 @@
       if (!rows.length) return;
       const csvRows = [["Tanggal", "Kelas", "NIS", "Nama Murid", "Surah", "Ayat", "Status", "Catatan"]];
       rows.forEach(r => csvRows.push([r.tanggal, r.kelas, r.nis, r.nama, r.surat, r.rentangAyat, r.status, r.catatan]));
-      unduhCsvDariArray(csvRows, `rekap_hafalan_${document.getElementById("kokuKelas").value || "semua"}.csv`);
+      unduhCsvDariArray(csvRows, `rekap_hafalan_kelas_${document.getElementById("jenjangHafalan").value}.csv`);
     }
 
     /* --- SUB-MENU 4: LITERASI & NUMERASI --- */
